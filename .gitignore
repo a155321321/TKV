@@ -6,3 +6,6 @@ Godot/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Claude 測試用的本機伺服器設定（只在這台電腦用）
+.claude/launch.json

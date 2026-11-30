@@ -1,0 +1,174 @@
+  /* ===== 畫面樣式（CSS：決定東西長什麼樣子） ===== */
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0d0d10; color: #e4e0d2; overflow: hidden; user-select: none;
+         font-family: "Microsoft JhengHei", "PingFang TC", sans-serif; }
+  #stage { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+  #game { display: block; width: 100%; height: 100%; image-rendering: pixelated; cursor: none; background: #000; }
+  .hidden { display: none !important; }
+
+  /* 遊戲中的資訊（血量、子彈…） */
+  #hud { position: absolute; inset: 0; pointer-events: none; font-size: 21px; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000; }
+  .hpRow { display: flex; align-items: center; gap: 8px; font-size: 18px; }
+  .hpBar { flex: 1; height: 14px; background: #3a0d0d; border: 2px solid #000; }
+  .hpFill { height: 100%; background: #d23b3b; }
+  .hpFill.low { background: #ff3030; }
+  #timer { position: absolute; right: 12px; top: 10px; font-size: 24px; }
+  #bagInfo { position: absolute; right: 12px; top: 44px; }
+  /* 畫面下方的裝備列：武器 1、武器 2、投擲物、醫療品（背包不顯示） */
+  /* 畫面中下方：血量在上、裝備格在下，一起看 */
+  #equipBar { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 4px; }
+  #equipBar .slots { display: flex; gap: 6px; }
+  .eq { position: relative; width: 96px; height: 74px; background: #0f1114b8; border: 2px solid #3a3f46; box-sizing: border-box;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; }
+  .eq.cur { border-color: #ffe27a; background: #2a2610c8; }
+  .eq.empty { opacity: .45; }
+  .eq .k { position: absolute; left: 4px; top: 1px; font-size: 15px; color: #aab2ba; }
+  .eq .ic { font-size: 24px; }
+  .eq .nm { font-size: 15px; white-space: nowrap; }
+  .eq .ct { font-size: 15px; color: #ffe27a; }
+  .eq .ct.warn { color: #ff6b6b; }
+  #prompt { position: absolute; left: 0; right: 0; bottom: 124px; text-align: center; color: #ffe27a; font-size: 22px; }
+  #extract { position: absolute; left: 0; right: 0; top: 60px; text-align: center; color: #7dff9a; font-size: 24px; }   /* 撤離倒數（大字） */
+  #hatchAsk { position: absolute; left: 50%; top: 32%; transform: translateX(-50%); background: #101418ee; border: 2px solid #9be8ff; border-radius: 8px;
+    padding: 12px 18px; text-align: center; color: #dff6ff; font-size: 20px; pointer-events: auto; z-index: 6; }
+  #hatchAsk button { margin-top: 10px; font-size: 18px; }
+  #hatchYes { color: #7dff9a; border-color: #3a8a4a; }
+  /* 左上角的目標清單：小字、半透明深色底 */
+  #objectives { position: absolute; left: 10px; top: 10px; background: #0008; padding: 4px 8px; line-height: 1.5; }
+  #objExtract { font-size: 16px; color: #7dff9a; }
+  #taskInfo { font-size: 15px; color: #ffe27a; }
+  /* 操作說明：右下角，一格一格並排（按鍵黃色、動作白色） */
+  .help { position: absolute; right: 12px; bottom: 10px; font-size: 12px; opacity: .7; line-height: 1.45;
+          display: grid; grid-template-columns: repeat(3, auto); column-gap: 12px; }
+  .help b { color: #ffe27a; font-weight: normal; margin-right: 4px; }
+  .help .t { grid-column: 1 / -1; color: #9be8ff; }
+  #homeMoney { position: absolute; left: 12px; top: 10px; font-size: 27px; color: #e0c050; }
+  #homeTask { position: absolute; right: 12px; top: 10px; font-size: 20px; color: #ffe27a; text-align: right; }
+  #hurt { position: absolute; inset: 0; pointer-events: none; opacity: 0;
+          background: radial-gradient(ellipse at center, transparent 45%, rgba(190,0,0,.7)); }
+  #burnFx { position: absolute; inset: 0; pointer-events: none; opacity: 0;
+          background: radial-gradient(ellipse at center, transparent 55%, rgba(90,220,60,.5)); }   /* 被腐蝕：邊緣綠色 */
+  #toasts { position: absolute; left: 50%; transform: translateX(-50%); top: 100px; pointer-events: none; text-align: center; z-index: 5; }
+  .toast { background: #000a; padding: 3px 8px; margin-bottom: 4px; font-size: 20px; border-left: 3px solid #ffe27a; }
+
+  /* 視窗（搜索、背包、地圖） */
+  .win { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: #191a1ef2;
+         border: 2px solid #5a5a66; padding: 12px 14px; min-width: 720px; max-height: 88%; overflow: auto; }
+  .win h3, .side h3 { margin: 0 0 8px; font-size: 24px; color: #ffe27a; }
+
+  /* 左右側面板（中間留空，看得到角色） */
+  .side { position: absolute; top: 8px; bottom: 8px; width: 38%; background: #17181cf2; border: 2px solid #5a5a66;
+          padding: 10px 12px; overflow: auto; font-size: 20px; }
+  .side.left { left: 8px; }
+  .side.right { right: 8px; }
+  .side.small { bottom: auto; max-height: 60%; width: 30%; }   /* 野外箱子用的小面板 */
+  .side > button { margin: 2px 0; }
+  .money-s { float: right; color: #e0c050; font-size: 21px; }
+
+  /* 物品格子：每個道具一格正方形（之後可以換成 icon、改成拖曳） */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, 64px); gap: 5px; margin: 4px 0 8px; }
+  .cell { width: 64px; height: 64px; position: relative; background: #26272d; border: 2px solid #777; text-align: center; overflow: hidden; }
+  .cell.click { cursor: pointer; }
+  .cell.click:hover { background: #353844; }
+  .cell .ic { display: block; font-size: 30px; line-height: 38px; }
+  .cell .ic img.pix { width: 43px; height: 36px; image-rendering: pixelated; vertical-align: middle; -webkit-user-drag: none; pointer-events: none; }   /* 自己畫的像素圖示（放大、不模糊） */
+  .cell .sz { position: absolute; left: 3px; top: 0; font-size: 14px; font-weight: bold; color: #ffe27a; text-shadow: 1px 1px 0 #000; }   /* 背包大小 S/M/L */
+  .eq .ic img.pix { width: 34px; height: 28px; image-rendering: pixelated; vertical-align: middle; }
+  .cell .nm { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; padding: 0 1px; }
+  .cell .ct { position: absolute; right: 2px; top: 0; font-size: 15px; font-weight: bold; color: #fff; text-shadow: 1px 1px 0 #000; }
+  .cell .tag { position: absolute; left: 0; right: 0; bottom: 0; font-size: 14px; background: #000a; color: #ffe27a; }
+  .cell.empty { border: 1px dashed #44464f; background: #1c1d21; }
+  .cell.unk { border-color: #444; color: #777; font-size: 27px; line-height: 60px; }
+  .cell.sel { box-shadow: 0 0 0 2px #ffe27a inset; }
+  .cell.lock { opacity: .4; }
+  .cell.dragging { opacity: .3; }                                           /* 拖曳中：原本的格子變淡 */
+  .cell.drop-ok { box-shadow: 0 0 0 3px #7dff9a inset; }                    /* 可以放在這格 */
+  .side.drop-ok { box-shadow: 0 0 0 3px #7dff9a; }                          /* 可以放進這個面板 */
+  .cell[data-src]:not(.empty) { cursor: grab; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 3px; margin: 6px 0; }
+  .tab { font-size: 16px; padding: 2px 6px; }
+  .tab.sel { background: #6b5a2f; border-color: #e0b040; }
+  .eqgrid .cell { background-color: #20242c; }
+  .eqgrid .cell .nm { display: none; }   /* 裝備欄底下已經有標籤，名字移到滑鼠說明裡 */
+  #tip { position: fixed; z-index: 50; pointer-events: none; background: #0d0e12f2; border: 1px solid #777; padding: 6px 8px;
+         font-size: 18px; line-height: 1.5; max-width: 380px; color: #e4e0d2; }
+  /* 3D 列印機的設施格子 */
+  .facGrid { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+  .facCard { display: flex; flex-direction: column; gap: 4px; width: 112px; }
+  .facCell { height: 112px; background: #26272d; border: 2px solid #4a8fe0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+  .facCell:hover { background: #353844; }
+  .facCell.flash { animation: facFlash .6s 2; }
+  @keyframes facFlash { 50% { background: #6b5a2f; border-color: #ffe27a; } }
+  .facCell .fi { font-size: 36px; line-height: 40px; }
+  .facCell .fn { font-size: 16px; }
+  .facCell .fl { font-size: 14px; color: #9be8ff; }
+  .facCell .fd i { display: inline-block; width: 8px; height: 8px; margin: 0 2px; background: #3a3c46; border: 1px solid #666; }
+  .facCell .fd i.on { background: #ffe27a; }
+  .facCard button.up { background: #2f6b3a; border-color: #5c9; }
+  /* 道具的右鍵選單、拆分小視窗 */
+  #ctxMenu { position: fixed; z-index: 60; background: #15161bf8; border: 2px solid #8a8a96; padding: 4px; min-width: 190px; box-shadow: 0 6px 16px #000a; }
+  #ctxMenu .ctxT { font-size: 15px; color: #ffe27a; padding: 2px 6px 4px; border-bottom: 1px solid #444; margin-bottom: 3px; }
+  #ctxMenu button { display: block; width: 100%; text-align: left; margin: 2px 0; font-size: 17px; background: #2a2c34; border-color: #3a3c46; }
+  #ctxMenu button:hover { background: #4b4f5c; }
+  #splitWin { position: fixed; z-index: 61; left: 50%; top: 40%; transform: translate(-50%, -50%); width: 380px; background: #191a1ef8; border: 2px solid #8a8a96; padding: 12px 14px; }
+  #splitWin h3 { margin: 0 0 6px; font-size: 20px; color: #ffe27a; }
+
+  /* 天賦 */
+  .tcols { display: flex; gap: 10px; margin: 10px 0; }
+  .tcol { flex: 1; }
+  .tcol h4 { margin: 0 0 6px; color: #ffe27a; }
+  .talent { background: #26272d; border-left: 4px solid #555; padding: 6px; margin-bottom: 6px; font-size: 20px; }
+  .talent.on { border-color: #7dff9a; }
+  .talent .rk { float: right; color: #9be8ff; }
+  .xpbar { height: 6px; background: #222; margin-top: 4px; }
+  .xpbar div { height: 100%; background: #9be8ff; }
+
+  /* CRT 螢幕：復古綠色終端機 */
+  .win.crt { background: #031007; border: 12px solid #4a473c; border-radius: 22px; color: #5dff7a; min-width: 720px; padding: 18px 22px;
+             font-family: Consolas, "Courier New", "Microsoft JhengHei", monospace; font-size: 21px; line-height: 1.6;
+             text-shadow: 0 0 5px #2f8; box-shadow: inset 0 0 60px rgba(40,255,100,.18), 0 0 0 3px #1c1b16, 0 10px 30px #000; }
+  .win.crt::after { content: ""; position: absolute; inset: 0; border-radius: 10px; pointer-events: none;
+                    background: repeating-linear-gradient(0deg, rgba(0,0,0,.3) 0 1px, transparent 1px 3px); animation: flick 4s infinite; }
+  @keyframes flick { 0%, 100% { opacity: 1; } 50% { opacity: .8; } 51% { opacity: 1; } }
+  .crt .dim { opacity: .5; }
+  .crt b { color: #b6ffc6; }
+  .crt .cur { animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .crt button { background: #06240f; color: #7dff9a; border: 1px solid #3f6; font-family: inherit; font-size: 21px; text-shadow: inherit; }
+  .crt button:hover { background: #0c3a18; }
+  .two { display: flex; gap: 14px; }
+  .two > div { flex: 1; min-width: 0; }
+  .sub { font-size: 18px; opacity: .7; margin-bottom: 6px; }
+
+  /* 一列物品；左邊色條代表稀有度 */
+  .row { display: flex; align-items: center; gap: 8px; padding: 4px 6px; margin: 3px 0; background: #26272d;
+         border-left: 4px solid #888; font-size: 20px; }
+  .row .nm { flex: 1; }
+  .row .val { color: #c9c08a; font-size: 18px; }
+  .row.click { cursor: pointer; }
+  .row.click:hover { background: #343640; }
+  .row.unk { color: #777; font-style: italic; border-color: #444; }
+  .c0 { border-color: #8a8a8a; } .c1 { border-color: #4a8fe0; } .c2 { border-color: #a45ee0; } .c3 { border-color: #e0b040; }
+  button { background: #3a3d48; color: #eee; border: 1px solid #666; padding: 3px 8px; cursor: pointer; font-family: inherit; font-size: 18px; }
+  button:hover { background: #4b4f5c; }
+  button.big { font-size: 27px; padding: 10px 22px; background: #2f6b3a; border-color: #5c9; }
+  button.big:hover { background: #3a8448; }
+  button.sel { background: #6b5a2f; border-color: #e0b040; }
+  button:disabled { opacity: .4; cursor: default; }
+
+  /* 出口的地圖選擇卡片 */
+  .maps { display: flex; gap: 10px; flex-wrap: wrap; margin: 8px 0; }
+  .mapCard { border: 2px solid #444; padding: 8px; width: 260px; background: #202128; cursor: pointer; }
+  .mapCard.sel { border-color: #e0b040; background: #2c2a22; }
+  .mapCard.lock { opacity: .4; cursor: default; }
+  .mapCard b { display: block; margin-bottom: 4px; }
+  .mapCard span { font-size: 18px; opacity: .8; }
+
+  /* 結算畫面 */
+  #result { position: fixed; inset: 0; background: #0b0b0ef0; display: flex; align-items: center; justify-content: center; }
+  #result .box { width: 720px; background: #1a1b20; border: 2px solid #555; padding: 20px; }
+  #result h1 { margin: 0 0 6px; }
+  #title { position: fixed; inset: 0; background: #0b0b0e; display: flex; align-items: center; justify-content: center; }
+  #title .box { width: 720px; background: #1a1b20; border: 2px solid #555; padding: 20px; }
+  #saveBtn { position: absolute; left: 12px; top: 86px; pointer-events: auto; font-size: 16px; }   /* 左下角讓給裝備列 */
+  #cheatBtn { position: absolute; left: 140px; top: 86px; pointer-events: auto; font-size: 16px; color: #e0c050; border-color: #8a7020; }   /* 金手指（測試用） */
