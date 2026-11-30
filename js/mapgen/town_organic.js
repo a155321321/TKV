@@ -1,0 +1,303 @@
+'use strict';
+// ===== 地圖產生：新的小鎮生成（主幹道、大型建築、支線、民房）（第 7 步從 genMap 搬出來，內容沒改）=====
+// G＝生成中的地圖（ctx.js 的 newGenCtx 建立）。函式開頭從 G 取出要用的共用變數和小工具，之後的程式和原本一樣。
+// 縮排保留原本在 genMap 裡的樣子（方便和舊版比對）。
+
+  // ======================================================================
+  // 第 182 項：新的小鎮生成（第一批）
+  //   ① 主幹道：2～3 條貫穿地圖的路（3 格寬，直線＋45 度斜線），兩旁一格人行道
+  //   ② 大型建築：超市、辦公室 ×2、警察局、倉庫、公園、加油站、停車場、工地——隨機找位置，彼此保持距離；正門前面先鋪一段路
+  //   ③ 支線：從每一棟的「正門前的路」找路接到已經接好的路網（2 格寬；沿用已經有的路比較省、轉彎有代價、不能穿過建築）
+  //   ④ 環：挑幾對「直線很近、沿路要繞很遠」的路接起來
+  //   ⑤ 民房：一群一群放在路旁，不一定貼著路；從門口拉一條泥土小路接到最近的路
+  //   ⑥ 菜園（地圖外圍、四周沒有路）、空地（倒塌的房子、營地、荒地）、樹林
+  //   ⑦ 路燈沿著路放；路上的廢棄車只停在 3 格寬的橫向路上
+  // ======================================================================
+MG.organicTown = function (G, ) {
+  const { W, H, zone, furn, lamps, get, set, setZ, containers, buildings, doors, putCar, roadLines, noLamp, building, addContainer, riotSpots, placeRiot, furnishHouse, makeConstruction, makeGarden, makeGasStation, makeLot, makeMarket, makeOffice, makePark, makeParkingLot, makePolice, makeWarehouse, parkGates } = G;   // 用到的共用變數、小工具（見 ctx.js）
+    const occ = new Uint8Array(W * H);                       // 1：大型區域、2：民房、3：菜園／空地、4：正門前的路（可以接路）
+    const inMap = (x, y, m = 2) => x >= m && y >= m && x < W - m && y < H - m;
+    const spotXY = [[3, 3], [W - 4, 3], [3, H - 4], [W - 4, H - 4], [W >> 1, 3], [W >> 1, H - 4]];
+    const nearSpot = (x0, y0, x1, y1, m) => spotXY.some(([sx, sy]) => sx >= x0 - m && sx <= x1 + m && sy >= y0 - m && sy <= y1 + m);
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) setZ(x, y, 2);
+    const isRoad = (x, y) => x >= 0 && y >= 0 && x < W && y < H && zone[y * W + x] === 0 && get(x, y) !== T_WALL;
+    const paintRoad = (x, y) => {
+      if (!inMap(x, y, 1)) return; const o = occ[y * W + x]; if (o === 1 || o === 2 || o === 3) return;
+      const v = get(x, y); if (v === T_G || v === T_TREE || v === T_BUSH) { set(x, y, T_G); setZ(x, y, 0); }
+    };
+    const brush = (x, y, w) => { const o = w === 3 ? -1 : 0; for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) paintRoad(x + o + i, y + o + j); };
+    // 兩點之間的「直線＋45 度」路線：先直走一半、再斜走、最後直走剩下的（不會一開始就斜一大段）
+    const octLine = (x0, y0, x1, y1) => {
+      const pts = [[x0, y0]]; let x = x0, y = y0; const ax = Math.abs(x1 - x0), ay = Math.abs(y1 - y0), sx = Math.sign(x1 - x0), sy = Math.sign(y1 - y0);
+      const diag = Math.min(ax, ay), str = Math.max(ax, ay) - diag, pre = str >> 1, horiz = ax > ay;
+      for (let k = 0; k < pre; k++) { if (horiz) x += sx; else y += sy; pts.push([x, y]); }
+      for (let k = 0; k < diag; k++) { x += sx; y += sy; pts.push([x, y]); }
+      while (x !== x1 || y !== y1) { if (horiz) x += sx; else y += sy; pts.push([x, y]); }
+      return pts;
+    };
+    // ① 主幹道
+    const trunkBases = { h: [], v: [] };
+    const mkTrunk = horiz => {
+      const L = horiz ? W : H, other = horiz ? H : W, used = trunkBases[horiz ? 'h' : 'v'];
+      let base = 0; for (let k = 0; k < 60; k++) { base = ri(24, other - 25); if (used.every(b => Math.abs(b - base) > 34) && (horiz || Math.abs(base - (W >> 1)) > 14)) break; }   // 直的不要經過上下兩邊中間的出生點候選位置
+      used.push(base);
+      const n = ri(2, 3), pts = [];
+      for (let k = 0; k <= n + 1; k++) {
+        const a = k === 0 ? 1 : k === n + 1 ? L - 2 : Math.round(k / (n + 1) * (L - 3)) + ri(-6, 6);
+        const c = clamp(base + (k === 0 || k === n + 1 ? ri(-5, 5) : ri(-11, 11)), 8, other - 9);
+        pts.push(horiz ? [a, c] : [c, a]);
+      }
+      const line = [];
+      for (let k = 1; k < pts.length; k++) for (const [x, y] of octLine(...pts[k - 1], ...pts[k])) { brush(x, y, 3); const q = [(x + .5) * TILE, (y + .5) * TILE], l = line[line.length - 1]; if (!l || l[0] !== q[0] || l[1] !== q[1]) line.push(q); }
+      roadLines.push({ pts: line, w: 3 });                    // 第二批：記下中心線（畫黃線、斑馬線、輪胎痕用）
+    };
+    mkTrunk(true); mkTrunk(false); if (Math.random() < .6) mkTrunk(Math.random() < .5);
+    const sidewalk = () => {                                  // 主幹道兩旁一格人行道
+      for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+        if (zone[y * W + x] !== 2 || occ[y * W + x] || get(x, y) !== T_G) continue;
+        let n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (isRoad(x + dx, y + dy)) n++;
+        if (n) setZ(x, y, 1);
+      }
+    };
+    sidewalk();
+    const net = new Uint8Array(W * H);                       // 已經接上路網的路
+    for (let i = 0; i < W * H; i++) if (zone[i] === 0) net[i] = 1;
+    // ② 大型建築（第 183 項：不只正面有路——正面一定有，另外 0～2 面也有；相鄰兩面的路在轉角接起來，變成 L 形或ㄇ字形）
+    const fronts = [], strips = [];
+    const side2 = () => Math.random() < .5 ? 'e' : 'w';
+    const area = (k, w, h, sides = ['s'], pad = 0) => ({ k, w, h, sides, pad });
+    const whSide = ['s', 'w', 'e'][rnd(3)];
+    const list = [area('park', 27, 23, ['s', ['n', 'e', 'w'][rnd(3)]]),
+      area('warehouse', Math.random() < .45 ? 42 : 27, 23, [...new Set([whSide, 's'])]),   // 倉庫：大門那一面＋南邊的裝卸區
+      Math.random() < .5 ? area('police', 27, 23, ['s', side2()]) : area('police', 42, 10, ['s', side2()]), area('market', 27, 10, ['s', side2()], 1),
+      area('office', 27, 10, ['s', side2()], 1), area('office', 27, 10, ['s', side2()], 1), area('gas', 12, 10, ['s', side2()]),
+      area('lot', 12, 10, Math.random() < .3 ? ['s', side2()] : ['s']), area('constr', 12, 10, Math.random() < .3 ? ['s', side2()] : ['s'])];
+    const blockInit = (lx, ly) => { for (let y = 0; y < 10; y++) for (let x = 0; x < 12; x++) setZ(lx + x, ly + y, (x === 0 || y === 0 || x === 11 || y === 9) ? 1 : 2); };
+    // 某一面的路（2 格寬），兩頭多出 2 格 → 相鄰兩面的路在轉角接得起來
+    const stripOf = (F, s) => s === 's' ? [F[0] - 2, F[3] + 1, F[2] + 2, F[3] + 2] : s === 'n' ? [F[0] - 2, F[1] - 2, F[2] + 2, F[1] - 1]
+                            : s === 'w' ? [F[0] - 2, F[1] - 2, F[0] - 1, F[3] + 2] : [F[2] + 1, F[1] - 2, F[2] + 2, F[3] + 2];
+    for (const a0 of list) {
+      // 放不下時：先把間距縮小（4 → 2 格），再換小一點的尺寸（大倉庫 42 → 27 寬；警察局換另一種形狀），最後只留正面那條路
+      const variants = [[a0, 4], [a0, 2]];
+      if (a0.k === 'warehouse' && a0.w > 27) variants.push([{ ...a0, w: 27 }, 2]);
+      if (a0.k === 'police') variants.push([a0.w === 27 ? area('police', 42, 10, a0.sides) : area('police', 27, 23, a0.sides), 2]);
+      variants.push([{ ...variants[variants.length - 1][0], sides: [a0.sides[0]] }, 2]);
+      variants.push([variants[variants.length - 1][0], 1]);   // 第 182 項第四批：還是放不下 → 間距縮成 1 格（辦公室偶爾只蓋得出 1 棟）
+      let done = false;
+      for (const [a, SP] of variants) { if (done) break;
+      for (let tries = 0; tries < (SP === 1 ? 3000 : 500); tries++) {   // 最後一種多試幾次
+        const x0 = ri(4, W - 5 - a.w), y0 = ri(4, H - 5 - a.h), p = a.pad;
+        const F = [x0 - p, y0 - p, x0 + a.w - 1 + p, y0 + a.h - 1 + p];   // 佔地（含人行道）
+        const Rs = a.sides.map(s => stripOf(F, s));
+        if (Rs.some(R => !inMap(R[0], R[1], 2) || !inMap(R[2], R[3], 2))) continue;
+        if (nearSpot(F[0], F[1], F[2], F[3], 9)) continue;
+        let ok = true;
+        for (let y = F[1] - SP; y <= F[3] + SP && ok; y++) for (let x = F[0] - SP; x <= F[2] + SP && ok; x++) {
+          if (!inMap(x, y, 0)) continue;
+          const inF = x >= F[0] && x <= F[2] && y >= F[1] && y <= F[3];
+          if (occ[y * W + x] === 1) ok = false;                                   // 和別的大型建築保持距離（中間可以是兩邊共用的路）
+          else if (inF && (zone[y * W + x] === 0 || zone[y * W + x] === 1 || occ[y * W + x])) ok = false;   // 不壓到路、人行道、別棟的路
+        }
+        for (const R of Rs) for (let y = R[1]; y <= R[3] && ok; y++) for (let x = R[0]; x <= R[2] && ok; x++) { const o = occ[y * W + x]; if (o === 1 || o === 2 || o === 3) ok = false; }   // 路可以和別棟的路重疊（共用的街道）
+        if (!ok) continue;
+        for (let y = F[1]; y <= F[3]; y++) for (let x = F[0]; x <= F[2]; x++) { occ[y * W + x] = 1; set(x, y, T_G); }
+        a.sides.forEach((s, k) => {
+          const R = Rs[k];
+          for (let y = R[1]; y <= R[3]; y++) for (let x = R[0]; x <= R[2]; x++) { occ[y * W + x] = 4; paintRoad(x, y); }
+          const hz = s === 's' || s === 'n';
+          strips.push({ R, hz }); fronts.push(R);
+          roadLines.push({ pts: hz ? [[R[0] * TILE, (R[1] + 1) * TILE], [(R[2] + 1) * TILE, (R[1] + 1) * TILE]] : [[(R[0] + 1) * TILE, R[1] * TILE], [(R[0] + 1) * TILE, (R[3] + 1) * TILE]], w: 2 });
+        });
+        if (p) for (let y = F[1]; y <= F[3]; y++) for (let x = F[0]; x <= F[2]; x++) if (x === F[0] || x === F[2] || y === F[1] || y === F[3]) setZ(x, y, 1);   // 人行道
+        if (a.k === 'park') {
+          makePark(x0, y0, a.w, a.h);
+          // 第 183 項：公園外圈不要石板，直接是草地（和外面的草皮自然地接起來）
+          for (let y = y0; y < y0 + a.h; y++) for (let x = x0; x < x0 + a.w; x++) if ((x === x0 || y === y0 || x === x0 + a.w - 1 || y === y0 + a.h - 1) && zone[y * W + x] === 1) setZ(x, y, 3);
+          parkGates(x0, y0, a.w, a.h, a.sides);                // 第 185 項：有路的那幾面各一個公園入口
+        }
+        else if (a.k === 'warehouse') makeWarehouse(x0, y0, a.w, a.h, [a.sides[0]]);
+        else if (a.k === 'police') makePolice(x0, y0, a.w, a.h);
+        else if (a.k === 'market') makeMarket(x0, y0, a.w, a.h);
+        else if (a.k === 'office') makeOffice(x0, y0);
+        else { blockInit(x0, y0); if (a.k === 'gas') makeGasStation(x0, y0); else if (a.k === 'lot') makeParkingLot(x0, y0); else makeConstruction(x0, y0); }
+        done = true;
+        break;
+      }
+      }
+    }
+    // ③ 支線：找路（Dijkstra；路的格子便宜、轉彎有代價、不穿過建築）
+    const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+    const pass = (x, y) => { if (!inMap(x, y, 2)) return false; const o = occ[y * W + x]; if (o === 1 || o === 2 || o === 3) return false; const v = get(x, y); return v === T_G || v === T_TREE || v === T_BUSH; };
+    const findPath = (sx, sy, goal, maxCost = 400) => {
+      const N = W * H, cost = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), dir = new Int8Array(N).fill(-1);   // 要用 64 位元：32 位元存進去會被捨入，回頭比較時會誤以為有更短的路而跳過（找路失敗）
+      const heap = [], push = (c, i) => { heap.push([c, i]); let k = heap.length - 1; while (k > 0) { const q = (k - 1) >> 1; if (heap[q][0] <= heap[k][0]) break; [heap[q], heap[k]] = [heap[k], heap[q]]; k = q; } };
+      const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top; };
+      const s = sy * W + sx; cost[s] = 0; push(0, s);
+      while (heap.length) {
+        const [c, i] = pop(); if (c > cost[i]) continue; if (c > maxCost) break;
+        const x = i % W, y = i / W | 0;
+        if (i !== s && goal(x, y)) { const out = []; for (let j = i; j !== -1; j = prev[j]) out.push([j % W, j / W | 0]); return out.reverse(); }
+        for (let d = 0; d < 8; d++) {
+          const nx = x + D8[d][0], ny = y + D8[d][1]; if (!pass(nx, ny)) continue;
+          if (d >= 4 && (!pass(x + D8[d][0], y) || !pass(x, y + D8[d][1]))) continue;   // 斜走不能切過擋路的角
+          const j = ny * W + nx;
+          let nearB = 0; for (const [ax, ay] of D8) { const o = occ[(ny + ay) * W + nx + ax]; if (o === 1 || o === 2) nearB = 1; }
+          const nc = c + (zone[j] === 0 ? .3 : 1) * (d >= 4 ? 1.414 : 1) + (dir[i] >= 0 && dir[i] !== d ? .9 : 0) + nearB * .6;
+          if (nc < cost[j]) { cost[j] = nc; prev[j] = i; dir[j] = d; push(nc, j); }
+        }
+      }
+      return null;
+    };
+    const paintPath = (path, w) => { for (const [x, y] of path) brush(x, y, w); };
+    const markNet = () => {                                   // 從主幹道開始，沿著路找出「接得上」的所有路
+      net.fill(0); const q = [];
+      for (let i = 0; i < W * H; i++) if (zone[i] === 0 && trunkSeed[i]) { net[i] = 1; q.push(i); }
+      while (q.length) { const i = q.pop(), x = i % W, y = i / W | 0; for (const [dx, dy] of D8) { const j = (y + dy) * W + x + dx; if (j < 0 || j >= W * H || net[j] || zone[j] !== 0 || get(x + dx, y + dy) === T_WALL) continue; net[j] = 1; q.push(j); } }
+    };
+    const trunkSeed = net.slice();
+    // 近的先接（離路網越近越先拉，後面的可以接到前面拉好的支線）
+    fronts.sort((A, B) => 0);
+    for (const R of fronts) {
+      markNet();
+      const mx = (R[0] + R[2]) >> 1, my = (R[1] + R[3]) >> 1;
+      if (net[my * W + mx]) continue;                         // 正門前的路剛好已經接上了
+      const inR = (x, y) => x >= R[0] && x <= R[2] && y >= R[1] && y <= R[3];
+      const path = findPath(mx, my, (x, y) => net[y * W + x] && !inR(x, y), 600);
+      if (path) { paintPath(path, 2); roadLines.push({ pts: path.map(([x, y]) => [(x + 1) * TILE, (y + 1) * TILE]), w: 2 }); }
+    }
+    markNet();
+    // 第 183 項：建築旁邊的路，兩頭往前延伸 8 格內如果碰到別條路，就直接接過去（變成連續的街道）
+    for (const { R, hz } of strips) for (const dir of [-1, 1]) {
+      const inR = (x, y) => x >= R[0] && x <= R[2] && y >= R[1] && y <= R[3];
+      const cells = k => hz ? [[dir < 0 ? R[0] - k : R[2] + k, R[1]], [dir < 0 ? R[0] - k : R[2] + k, R[3]]] : [[R[0], dir < 0 ? R[1] - k : R[3] + k], [R[2], dir < 0 ? R[1] - k : R[3] + k]];
+      for (let k = 1; k <= 8; k++) {
+        const cs = cells(k);
+        if (cs.some(([x, y]) => isRoad(x, y) && !inR(x, y))) {                  // 碰到別條路：把中間這幾格鋪起來
+          for (let j = 1; j < k; j++) for (const [x, y] of cells(j)) paintRoad(x, y);
+          if (k > 1) { const [a, b] = [cells(1)[0], cells(k - 1)[0]]; roadLines.push({ pts: hz ? [[a[0] * TILE + 8, (R[1] + 1) * TILE], [b[0] * TILE + 8, (R[1] + 1) * TILE]] : [[(R[0] + 1) * TILE, a[1] * TILE + 8], [(R[0] + 1) * TILE, b[1] * TILE + 8]], w: 2 }); }
+          break;
+        }
+        if (cs.some(([x, y]) => !pass(x, y))) break;                            // 擋住了（建築、牆）：不延伸
+      }
+    }
+    markNet();
+    // ④ 環：挑幾對「直線距離 14～34 格、但沿路走超過 2.5 倍遠」的路接起來
+    const roadDist = (s) => { const dist = new Int32Array(W * H).fill(-1), q = [s]; dist[s] = 0; for (let h = 0; h < q.length; h++) { const i = q[h], x = i % W, y = i / W | 0; for (const [dx, dy] of D8.slice(0, 4)) { const j = (y + dy) * W + x + dx; if (dist[j] < 0 && zone[j] === 0 && get(x + dx, y + dy) !== T_WALL) { dist[j] = dist[i] + 1; q.push(j); } } } return dist; };
+    const roadTiles = []; for (let i = 0; i < W * H; i++) if (zone[i] === 0 && inMap(i % W, i / W | 0, 4)) roadTiles.push(i);
+    for (let made = 0, tries = 0; made < ri(2, 4) && tries < 40; tries++) {
+      const a = roadTiles[rnd(roadTiles.length)], dist = roadDist(a), ax = a % W, ay = a / W | 0;
+      let best = null;
+      for (let k = 0; k < 300; k++) {
+        const b = roadTiles[rnd(roadTiles.length)], bx = b % W, by = b / W | 0, e = Math.hypot(bx - ax, by - ay);
+        if (e < 14 || e > 34) continue;
+        if (dist[b] < 0 || dist[b] > 2.5 * e) { if (!best || e < best.e) best = { b, e }; }
+      }
+      if (!best) continue;
+      const path = findPath(ax, ay, (x, y) => y * W + x === best.b, 80);
+      if (path && path.length < best.e * 1.6) { paintPath(path, 2); roadLines.push({ pts: path.map(([x, y]) => [(x + 1) * TILE, (y + 1) * TILE]), w: 2 }); made++; }
+    }
+    // ⑤ 民房：一群一群放在路旁（4～7 棟一群），不一定貼著路
+    const houses = [];
+    const houseOK = (hx, hy, bw, bh) => {
+      if (!inMap(hx - 2, hy - 2, 3) || !inMap(hx + bw + 1, hy + bh + 1, 3) || nearSpot(hx, hy, hx + bw - 1, hy + bh - 1, 8)) return false;
+      for (let y = hy - 2; y < hy + bh + 2; y++) for (let x = hx - 2; x < hx + bw + 2; x++) {
+        const inB = x >= hx && x < hx + bw && y >= hy && y < hy + bh;
+        if (occ[y * W + x] && occ[y * W + x] !== 4) return false;
+        if (zone[y * W + x] === 0 && (inB || (x >= hx - 1 && x <= hx + bw && y >= hy - 1 && y <= hy + bh))) return false;   // 不壓到路，也不緊貼著路的邊（留一格）
+        if (inB && get(x, y) !== T_G) return false;
+      }
+      return true;
+    };
+    const want = ri(16, 21);
+    for (let cl = 0; cl < 12 && houses.length < want; cl++) {
+      const seed = roadTiles[rnd(roadTiles.length)], sx = seed % W, sy = seed / W | 0;
+      for (let n = ri(4, 7), tries = 0; n > 0 && tries < 60 && houses.length < want; tries++) {
+        const bw = ri(6, 9), bh = ri(5, 7), hx = sx + ri(-16, 16), hy = sy + ri(-14, 14);
+        if (!houseOK(hx, hy, bw, bh)) continue;
+        building(hx, hy, bw, bh, 'house'); furnishHouse(hx, hy, bw, bh);
+        for (let y = hy; y < hy + bh; y++) for (let x = hx; x < hx + bw; x++) occ[y * W + x] = 2;
+        houses.push(buildings[buildings.length - 1]); n--;
+      }
+    }
+    // 民房的泥土小路：從一個門口往外，找路接到最近的路（只把草地改成泥土，不改馬路）
+    for (const b of houses) {
+      const ds = [...doors].map(s => s.split(',').map(Number)).filter(([x, y]) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h && (x === b.x || y === b.y || x === b.x + b.w - 1 || y === b.y + b.h - 1));
+      if (!ds.length) continue;
+      const [dx0, dy0] = ds[0], ox = dx0 === b.x ? -1 : dx0 === b.x + b.w - 1 ? 1 : 0, oy = dy0 === b.y ? -1 : dy0 === b.y + b.h - 1 ? 1 : 0;
+      const sx = dx0 + ox, sy = dy0 + oy; if (!pass(sx, sy)) continue;
+      const path = findPath(sx, sy, (x, y) => zone[y * W + x] === 0, 40);
+      if (path) for (const [x, y] of path) if (zone[y * W + x] === 2 || zone[y * W + x] === 1 && !isRoad(x, y)) { if (zone[y * W + x] === 2) setZ(x, y, 7); }
+    }
+    // ⑥ 菜園（只有 1 個，地圖外圍、四周 4 格內沒有路）
+    // 第 182 項第四批：原本約一半的地圖放不下（外圍常常有路）→ 放不下時改小一點、可以離邊緣遠幾格、和路只要隔 2 格
+    for (let tries = 0; tries < 1200; tries++) {
+      const relax = tries >= 200, horiz = Math.random() < .5, w = horiz ? (relax ? 22 : 27) : 12, h = horiz ? 10 : (relax ? 19 : 23), e = relax ? ri(3, 8) : 3, RD = relax ? 2 : 4;
+      const x0 = horiz ? ri(4, W - 5 - w) : (Math.random() < .5 ? e : W - e - w), y0 = horiz ? (Math.random() < .5 ? e : H - e - h) : ri(4, H - 5 - h);
+      if (nearSpot(x0, y0, x0 + w - 1, y0 + h - 1, 7)) continue;
+      let ok = true;
+      for (let y = y0 - RD; y < y0 + h + RD && ok; y++) for (let x = x0 - RD; x < x0 + w + RD && ok; x++) { if (!inMap(x, y, 0)) continue; if (occ[y * W + x] || zone[y * W + x] === 0 || (x >= x0 && x < x0 + w && y >= y0 && y < y0 + h && get(x, y) !== T_G)) ok = false; }
+      if (!ok) continue;
+      makeGarden(x0, y0, w, h, () => true);
+      for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) occ[y * W + x] = 3;
+      break;
+    }
+    // 空地：倒塌的房子、臨時營地、荒地（12×10 的空間，6～9 個）
+    for (let n = ri(10, 13), tries = 0; n > 0 && tries < 500; tries++) {   // 第 182 項第四批：6～9 → 10～13 塊（空草地太多、箱子比舊地圖少 3 成）
+      const x0 = ri(3, W - 15), y0 = ri(3, H - 13);
+      if (nearSpot(x0, y0, x0 + 11, y0 + 9, 6)) continue;
+      let ok = true; for (let y = y0 - 1; y < y0 + 11 && ok; y++) for (let x = x0 - 1; x < x0 + 13 && ok; x++) if (occ[y * W + x] || zone[y * W + x] !== 2 || get(x, y) !== T_G) ok = false;
+      if (!ok) continue;
+      makeLot(x0, y0); for (let y = y0; y < y0 + 10; y++) for (let x = x0; x < x0 + 12; x++) occ[y * W + x] = 3; n--;
+    }
+    // 樹林：一叢一叢（離路、建築、出生點遠一點）
+    for (let k = 0; k < 65; k++) {                            // 第 182 項第四批：40 → 65 叢
+      const cx = ri(4, W - 5), cy = ri(4, H - 5); if (nearSpot(cx, cy, cx, cy, 6)) continue;
+      for (let n = ri(2, 5); n > 0; n--) {
+        const x = cx + ri(-2, 2), y = cy + ri(-2, 2);
+        let ok = get(x, y) === T_G && zone[y * W + x] === 2 && !occ[y * W + x];
+        for (let dy = -2; dy <= 2 && ok; dy++) for (let dx = -2; dx <= 2 && ok; dx++) { const o = occ[(y + dy) * W + x + dx]; if (isRoad(x + dx, y + dy) || o === 1 || o === 2) ok = false; }
+        if (ok) set(x, y, T_TREE);
+      }
+    }
+    // 第 182 項第四批：戶外的木箱（舊的方格地圖有很多放在「被拿掉的路段」上，新地圖沒有 → 箱子少了約 3 成）
+    //   民房的後院：每棟 55% 放一個（屋外 1～3 格的草地／泥土）；其他散落在建築附近（8 格內）的空地上，不放在空曠田野的正中間
+    const outdoor = (x, y) => get(x, y) === T_G && [2, 7].includes(zone[y * W + x]) && !furn[y * W + x] && !doors.has(x + ',' + y) && !containers.some(c => Math.abs(c.tx - x) + Math.abs(c.ty - y) < 3) && !nearSpot(x, y, x, y, 5);
+    for (const b of houses) {
+      if (Math.random() > .55) continue;
+      for (let k = 0; k < 30; k++) {
+        const s = rnd(4), d = ri(1, 3), x = s === 0 ? b.x - d : s === 1 ? b.x + b.w - 1 + d : b.x + rnd(b.w), y = s === 2 ? b.y - d : s === 3 ? b.y + b.h - 1 + d : b.y + rnd(b.h);
+        if ((s < 2 ? y >= b.y && y < b.y + b.h : true) && outdoor(x, y)) { addContainer(Math.random() < .8 ? 'crate' : 'cabinet', x, y); break; }
+      }
+    }
+    for (let n = ri(16, 20), k = 0; n > 0 && k < 2000; k++) {
+      const x = ri(3, W - 4), y = ri(3, H - 4);
+      if (!outdoor(x, y) || !buildings.some(b => x >= b.x - 8 && x < b.x + b.w + 8 && y >= b.y - 8 && y < b.y + b.h + 8)) continue;
+      addContainer('crate', x, y); n--;
+    }
+    sidewalk();                                               // 支線、環接好之後，再補一次路旁的人行道（只補在草地上）
+    // 鎮暴警察：從超市、辦公室、公園裡隨機挑 2 個地方
+    riotSpots.sort(() => Math.random() - .5).slice(0, 2).forEach(placeRiot);
+    // ⑦ 路燈：沿著路，每盞至少隔 9 格；只放在緊鄰馬路的格子
+    const cand = [];
+    for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
+      if (get(x, y) !== T_G || zone[y * W + x] === 0 || occ[y * W + x] === 2) continue;
+      if (!(isRoad(x - 1, y) || isRoad(x + 1, y) || isRoad(x, y - 1) || isRoad(x, y + 1))) continue;
+      if (noLamp.some(([a, b, c, d]) => x >= a && x <= c && y >= b && y <= d)) continue;
+      cand.push([x, y]);
+    }
+    cand.sort(() => Math.random() - .5);
+    const placed = [];
+    for (const [x, y] of cand) {
+      if (placed.some(([px, py]) => Math.abs(px - x) < 9 && Math.abs(py - y) < 9)) continue;
+      placed.push([x, y]);
+      const r = Math.random(), mode = r < .4 ? 'off' : r < .65 ? 'faulty' : 'on';   // 第 192 項：壞掉 40%、故障（閃爍＋噴電光）25%、正常亮 35%
+      lamps.push({ x: x * TILE + 8, y: y * TILE + 8, mode, seed: Math.random() * 100 });
+    }
+    // 路上的廢棄車：只停在 3 格寬、橫向的路中間（不會把 2 格寬的支線堵死）
+    for (let i = 0, n = 0; i < 300 && n < 30; i++) {
+      const x = ri(3, W - 5), y = ri(3, H - 4);
+      if (![0, 1].every(d => isRoad(x + d, y) && isRoad(x + d, y - 1) && isRoad(x + d, y + 1)) || !isRoad(x - 1, y) || !isRoad(x + 2, y)) continue;
+      if (get(x, y) !== T_G || get(x + 1, y) !== T_G) continue;
+      putCar(x, y); n++;
+    }
+  };
