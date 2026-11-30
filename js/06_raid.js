@@ -476,14 +476,7 @@ function killEnemy(e) {
   beep(150, .15, .1, 'sawtooth');
   const RW = ENEMY_REWARDS[e.type] || {};                    // 第 3 步：經驗值、掉落、金幣改成讀 02_data.js 的 ENEMY_REWARDS
   addXP(RW.xp, e.x, e.y);
-  // 擊殺型任務的進度
-  const tk = curTask();
-  if (tk && tk.type === 'killExtract' && save.task.prog < tk.n) {
-    save.task.prog++; toast(save.task.prog >= tk.n ? `任務「${tk.name}」擊殺完成！活著撤離就完成任務` : `任務「${tk.name}」擊殺 ${save.task.prog}/${tk.n}`);
-  }
-  if (tk && tk.type === 'kill' && tk.target === e.type && (tk.map === undefined || tk.map === MAPS[R.mapId].id) && save.task.prog < tk.n) {
-    save.task.prog++; toast(`任務「${tk.name}」進度 ${save.task.prog}/${tk.n}`);
-  }
+  questOnKill(e);                                            // 擊殺型任務的進度（03b_quests.js）
   // 怪物碎掉後留下一攤黏液／晶體殘骸，可以搜：晶核碎片＋被牠吞下去的東西（怪物不會掉槍）
   const items = [];
   for (const d of RW.drops || []) {                         // 依序判斷每一筆掉落
@@ -758,6 +751,35 @@ function drawDrop(d) {
 }
 // 玩家所在樓層的容器：地面＝地圖上的；二樓＝那棟建築二樓的
 const floorContainers = () => player && player.fl ? player.fl.up.containers : M.containers;
+// 牢門的鎖：按住 E 撬開（約 3 秒，會發出聲音，附近的怪物會過來）（第 5 步：從 05_maprender.js 搬過來，這是遊戲邏輯不是畫圖）
+const PRY_TIME = 3;
+function nearLockedDoor() {
+  const p = player, b = p.fl; if (!b || !b.basement) return null;
+  const tx = Math.floor(p.x / TILE), ty = Math.floor(p.y / TILE);
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const x = tx + dx, y = ty + dy; if (x < b.x || y < b.y || x >= b.x + b.w || y >= b.y + b.h) continue;
+    const i = (y - b.y) * b.w + x - b.x;
+    if (b.up.furn[i] === FURN.CELL_DOOR_LOCKED && Math.hypot(x * TILE + 8 - p.x, y * TILE + 8 - p.y) < 22) return { b, x, y, i };
+  }
+  return null;
+}
+function updatePry(dt) {
+  if (!R.pry) return;
+  const d = nearLockedDoor();
+  if (!keys.KeyE || !d || d.i !== R.pry.i) { R.pry = null; return; }      // 放開 E 或走開：中斷
+  R.pry.t += dt;
+  if ((R.pry.t * 6 | 0) !== (R.pry.k || 0)) { R.pry.k = R.pry.t * 6 | 0; beep(180 + rnd(60), .03, .03, 'square'); }   // 撬鎖的金屬聲
+  if (R.pry.t >= PRY_TIME) {
+    d.b.up.t[d.i] = T_FLOOR; d.b.up.furn[d.i] = FURN.CELL_DOOR_OPEN; d.b.up.cv = null;     // 牢門打開了（重畫地下室）
+    toast('🔓 牢門撬開了'); beep(420, .08, .06, 'triangle'); R.pry = null;
+  }
+}
+function startPry() {
+  const d = nearLockedDoor(); if (!d) return false;
+  R.pry = { i: d.i, t: 0 };
+  for (const e of R.enemies) if (e.fl === d.b && e.state === 'patrol' && dist(e, player) < 220) { e.state = 'chase'; e.lastX = player.x; e.lastY = player.y; e.lostT = 0; }   // 撬鎖的聲音：附近的怪物過來
+  return true;
+}
 // ---- U 字樓梯：走到平台上自動換樓層（左邊兩格＝一樓、右邊兩格＝二樓） ----
 // 在哪一棟的樓梯間裡（含平台、兩段樓梯；不含前面的走道）
 // 所有的樓梯間：有二樓的建築＋地下室（第 157 項）；每一個都有 .up.well（樓梯間位置）
@@ -1122,17 +1144,25 @@ function drawDownFx() {
   }
   if (R.white > 0) { ctx.fillStyle = `rgba(255,255,255,${R.white * .7})`; ctx.fillRect(0, 0, VW, VH); }
 }
+// 出擊結束（第 5 步拆成兩半）：settleRaid 算結果、改存檔；showRaidResult 只負責顯示結算畫面
 function finishRaid(ok, reason) {
   if (state !== 'raid') return;
+  const res = settleRaid(ok);
+  writeSave();
+  closeWindows();
+  showRaidResult(ok, reason, res);
+}
+// 結算：帶回的東西寫回存檔（死亡就清空）、金幣入帳、任務進度、經驗值。回傳結算畫面要顯示的資料
+function settleRaid(ok) {
   const p = player;
   const all = [...p.weapons.filter(Boolean), ...(p.pack ? [p.pack] : []), ...(p.med ? [p.med] : []), ...p.bag.filter(Boolean)];
   const val = all.reduce((s, it) => s + itemValue(it), 0);
+  let coinsHome = 0;
   if (ok) {
     // 帶回來的金幣：從背包拿出來，存進錢包（1 枚＝$1）
-    var coinsHome = countOf(p.bag, 'coin'); takeFrom(p.bag, 'coin', coinsHome); save.money += coinsHome;
+    coinsHome = countOf(p.bag, 'coin'); takeFrom(p.bag, 'coin', coinsHome); save.money += coinsHome;
     save.loadout = { weapons: [p.weapons[0], p.weapons[1]], pack: p.pack, throwSel: p.throwSel, med: p.med, bag: p.bag }; save.extracts++;
-    const tk = curTask(); if (tk && tk.type === 'extract' && save.task.prog < tk.n) save.task.prog++;
-    if (tk && tk.type === 'killExtract' && save.task.prog >= tk.n) save.task.ext = true;   // 擊殺數夠了＋成功撤離 → 可以交任務
+    questOnExtract();                                       // 任務進度（03b_quests.js）
   }
   else { save.loadout = { weapons: [null, null], pack: null, throwSel: p.throwSel, med: null, bag: [] }; wakeAtBed = true; }
   // 經驗值：撤離成功 +120；死亡只保留這場的一半
@@ -1140,8 +1170,10 @@ function finishRaid(ok, reason) {
   const gainXP = ok ? R.xp + 120 : Math.floor(R.xp / 2);
   save.xp += gainXP;
   const lvAfter = levelInfo(save.xp).lv;
-  writeSave();
-  closeWindows();
+  return { all, val, coinsHome, gainXP, lvBefore, lvAfter };
+}
+// 結算畫面
+function showRaidResult(ok, reason, { all, val, coinsHome, gainXP, lvBefore, lvAfter }) {
   const secs = Math.round((performance.now() - R.startTime) / 1000);
   $('resultBox').innerHTML = `
     <h1 style="color:${ok ? '#7dff9a' : '#ff6b6b'}">${ok ? '撤離成功！' : '行動失敗'}</h1>

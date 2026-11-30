@@ -81,7 +81,7 @@ function loop(now) {
   if (state === 'raid') {
     if (R.down) updateDown(dt);                              // 倒地動畫中：不能操作，敵人停下來
     else if (!TR && !(player && player.intro)) update(dt);
-    if (state === 'raid') { draw(); drawDownFx(); updateHUD(); if (ui.map) drawMapWin(); }   // 第 187 項：地圖打開時每一幀重畫（自己的位置即時更新）
+    if (state === 'raid') { draw(); updateRaidVisuals(); drawDownFx(); updateHUD(); if (ui.map) drawMapWin(); }   // 第 187 項：地圖打開時每一幀重畫（自己的位置即時更新）
   } else if (state === 'hideout') { if (!TR && !LOAD) updateHome(dt); drawHome(); updateHomeHUD(); }
   drawIris(dt);
   requestAnimationFrame(loop);

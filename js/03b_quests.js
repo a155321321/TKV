@@ -1,0 +1,49 @@
+'use strict';
+// ===== 任務系統（第 5 步整理）=====
+// 原本任務的規則散在 4 個地方（打死怪物、撤離結算、CRT 螢幕、領獎按鈕），現在集中在這裡，規則本身沒改。
+// 任務的資料在 02_data.js 的 TASKS；存檔裡的進度在 save.task（id 目前任務、prog 進度、ext 是否已撤離）。
+// 新增「任務類型」時：在下面 questOnKill／questOnExtract／questCanClaim 各看一下要不要補一段。
+
+// 藏身處的物品數量：倉庫＋背包一起算（交付任務、設施升級用）
+const countHome = id => countOf(save.stash, id) + countOf(player.bag, id);
+function takeHome(id, n) { const got = takeFrom(save.stash, id, n); if (got < n) takeFrom(player.bag, id, n - got); }
+
+// 打死一隻怪物時（killEnemy 呼叫）
+function questOnKill(e) {
+  const tk = curTask();
+  // killExtract：累積消滅 n 隻（任何怪物、任何地圖）
+  if (tk && tk.type === 'killExtract' && save.task.prog < tk.n) {
+    save.task.prog++; toast(save.task.prog >= tk.n ? `任務「${tk.name}」擊殺完成！活著撤離就完成任務` : `任務「${tk.name}」擊殺 ${save.task.prog}/${tk.n}`);
+  }
+  // kill：消滅指定種類（可以限定地圖：tk.map 填 MAPS 的 id）
+  if (tk && tk.type === 'kill' && tk.target === e.type && (tk.map === undefined || tk.map === MAPS[R.mapId].id) && save.task.prog < tk.n) {
+    save.task.prog++; toast(`任務「${tk.name}」進度 ${save.task.prog}/${tk.n}`);
+  }
+}
+
+// 成功撤離時（finishRaid 呼叫）
+function questOnExtract() {
+  const tk = curTask(); if (tk && tk.type === 'extract' && save.task.prog < tk.n) save.task.prog++;
+  if (tk && tk.type === 'killExtract' && save.task.prog >= tk.n) save.task.ext = true;   // 擊殺數夠了＋成功撤離 → 可以交任務
+}
+
+// 目前的任務能不能領獎（CRT 螢幕的按鈕、領獎時都用這個判斷）
+function questCanClaim(tk = curTask()) {
+  if (!tk) return false;
+  if (tk.type === 'deliver') return tk.items.every(([id, n]) => countHome(id) >= n);
+  if (tk.type === 'killExtract') return save.task.prog >= tk.n && !!save.task.ext;
+  return save.task.prog >= tk.n;
+}
+
+// 領獎：扣掉要交付的物品 → 換到下一個任務 → 給獎勵（最後一個任務：通關）
+// 回傳剛完成的任務；條件還沒達成就什麼都不做，回傳 null
+function questClaim() {
+  const tk = curTask();
+  if (!questCanClaim(tk)) return null;
+  if (tk.type === 'deliver') for (const [id, n] of tk.items) takeHome(id, n);
+  save.task.id = nextTaskId(); save.task.prog = 0; save.task.ext = false;
+  if (tk.final) { save.won = true; return tk; }
+  save.money += tk.reward.money || 0;
+  for (const [id, n] of tk.reward.items || []) addItem(save.stash, makeItem(id, n));
+  return tk;
+}

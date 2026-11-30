@@ -1097,9 +1097,9 @@ function uiPad() {
   padCache = { t: Math.ceil(top / s) + 4, b: Math.ceil(bottom / s) + 4, l: 16, r: 16 };   // 左右兩側只有角落有 UI，留一點就好
   return padCache;
 }
+// 出擊時每一幀畫畫面（第 5 步：只負責畫；原本夾在裡面的兩個「更新狀態」搬到下面的 updateRaidVisuals）
 function draw() {
   const p = player; FRAME++;
-  if (state === 'raid') updateSeenBarriers();                // 第 173 項：記住看過的封鎖線、缺口（地圖上會畫出來）
   FLOOR = p.fl || null;                                      // 視線、黑暗都從玩家所在的樓層看
   // 攝影機跟著玩家，平常會稍微往滑鼠方向偏移（看得比較遠）；
   // 打開搜索／背包／地圖時改成以角色為中心。用「慢慢靠過去」的方式移動，畫面不會突然跳動
@@ -1176,7 +1176,6 @@ function draw() {
     drawParkArches(p);                                       // 第 199 項：公園拱門的名牌蓋在角色上面（從底下走過去）
     drawCanopies(seen.filter(e => !e.fl));                   // 大樹的樹冠蓋在角色上面（樹冠不會蓋到建築，在二樓時也照樣畫）
   }
-  if (state === 'raid') updateLampSparks();                  // 第 155 項：電火花（暫停時不動）
   const ox = Math.round(cam.x + sx), oy = Math.round(cam.y + sy), vis = visionPoly(p);   // 視線範圍：屋頂和黑暗層共用
   if (!inBase) drawRoofs(p, false, vis, ox, oy);
   drawFx();
@@ -1537,6 +1536,11 @@ function drawMapWin() {
   mapArrow(g, player.x * s, player.y * s, player.aim || 0, 1.1);
 }
 // 第 173 項：記住看過的封鎖線、缺口（每 10 幀檢查一次：在視線距離內、沒被擋住）
+// 第 5 步：畫完畫面後由主迴圈呼叫（原本夾在 draw 裡）。用到這一幀 draw 算好的鏡頭位置（cam）和 FRAME
+function updateRaidVisuals() {
+  updateSeenBarriers();                                      // 第 173 項：記住看過的封鎖線、缺口（地圖上會畫出來）
+  updateLampSparks();                                        // 第 155 項：電火花（暫停時不動）
+}
 function updateSeenBarriers() {
   if (!M || !M.gapTracks || (FRAME % 10)) return;
   if (!M.barTiles) { M.barTiles = []; for (let i = 0; i < M.w * M.h; i++) if (M.t[i] === T_FURN && (M.furn[i] === FURN.BARRICADE || M.furn[i] === FURN.JERSEY)) M.barTiles.push(i); }

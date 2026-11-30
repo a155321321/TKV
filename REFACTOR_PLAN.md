@@ -304,6 +304,7 @@ TKV/
 | 2 | ✅ 完成 | JS → `js/01_util.js`～`js/11_main.js`（普通 `<script>`，順序不能改） |
 | 3 | ✅ 完成 | 家具代號表 `FURN`（`04_mapgen.js`）、`ENEMY_REWARDS`、`LOOT_COUNT`（`02_data.js`）。武器外觀原本就是資料表（`GUN_SPR`），沒有搬；其他散在各檔的顏色表也沒有搬（只跟外觀有關，搬了沒有好處） |
 | 4 | ✅ 完成 | 存檔加 `v`（目前第 2 版）＋ `MIGRATIONS` 升級表（`03_inventory_save.js`）；任務改用 id 記錄（`TASKS[].id`，舊存檔靠固定的 `TASK_ORDER_V1` 對照）；`MAPS[].id`、任務的 `map` 改填地圖 id；讀檔時拿掉不存在的物品並提示；升級前、讀檔失敗時自動備份到 `sdc_demo_v1_backup_v1`／`sdc_demo_v1_broken`；`writeSave` 改用 `onSaveFail` 通知介面。**沒做**：資料夾裡的 save.json 升級前不另外備份（瀏覽器裡的備份還在） |
+| 5 | ✅ 完成 | `handleAct` → 動作表 `ACTIONS`（`09_ui.js`，提早結束用 `return STOP`）；`upgrade`／`respec`／`claim` 補上條件檢查；新檔 `js/03b_quests.js` 集中任務規則（`questOnKill`、`questOnExtract`、`questCanClaim`、`questClaim`，以及 `countHome`／`takeHome`）；`finishRaid` 拆成 `settleRaid`＋`showRaidResult`；`draw()` 不再改狀態，改由主迴圈在畫完後呼叫 `updateRaidVisuals()`（電火花晚一幀出現，看不出差別）；撬牢門從 `05_maprender.js` 搬到 `06_raid.js` |
 
 ## 4. 階段總覽
 

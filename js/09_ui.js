@@ -209,9 +209,7 @@ function renderShop() {
     <div class="tabs">${tabs}</div>
     ${cells ? `<div class="grid">${cells}</div>` : '<div class="sub">（這一類沒有商品）</div>'}`;
 }
-// 材料可以從倉庫＋背包一起算
-const countHome = id => countOf(save.stash, id) + countOf(player.bag, id);
-function takeHome(id, n) { const got = takeFrom(save.stash, id, n); if (got < n) takeFrom(player.bag, id, n - got); }
+// （countHome、takeHome：材料可以從倉庫＋背包一起算——第 5 步搬到 03b_quests.js）
 // 3D 列印機：每個設施一格（圖示、名稱、等級、等級小點），下面一個升級按鈕；滑鼠移到格子上看升級內容（第 109 項）
 let facFlash = null;                                          // 剛升級的那一格（閃一下）
 function renderPrinter() {
@@ -247,11 +245,11 @@ function renderCRT() {
     let cond, can;
     if (tk.type === 'deliver') {
       cond = tk.items.map(([id, n]) => `<div>  - ${ITEMS[id].name} ${Math.min(countHome(id), n)}/${n} ${countHome(id) >= n ? '[OK]' : ''}</div>`).join('');
-      can = tk.items.every(([id, n]) => countHome(id) >= n);
+      can = questCanClaim(tk);
     } else if (tk.type === 'killExtract') {
       cond = `<div>  - 消滅怪物 ${save.task.prog}/${tk.n} ${save.task.prog >= tk.n ? '[OK]' : ''}</div><div>  - 之後活著撤離 ${save.task.ext ? '[OK]' : ''}</div>`;
-      can = save.task.prog >= tk.n && !!save.task.ext;
-    } else { cond = `<div>  - 進度 ${save.task.prog}/${tk.n} ${save.task.prog >= tk.n ? '[OK]' : ''}</div>`; can = save.task.prog >= tk.n; }
+      can = questCanClaim(tk);
+    } else { cond = `<div>  - 進度 ${save.task.prog}/${tk.n} ${save.task.prog >= tk.n ? '[OK]' : ''}</div>`; can = questCanClaim(tk); }
     const rw = tk.final ? '逃離地區（通關）' : [tk.reward.money ? '$' + tk.reward.money : '', ...(tk.reward.items || []).map(([id, n]) => `${ITEMS[id].name} ×${n}`)].filter(Boolean).join('、');
     detail = `<div>&gt; 任務 ${taskIndex() + 1}/${TASKS.length}：<b>${tk.name}</b></div><div style="margin:4px 0">${tk.desc}</div>${cond}
       <div class="dim" style="margin-top:4px">獎勵：${rw}${tk.type === 'deliver' ? '　（倉庫＋背包的物品都算）' : ''}</div>
@@ -364,10 +362,13 @@ function equipPack(it, from, i) {
 }
 
 // 所有面板上的按鈕、格子都由這裡處理（data-act 決定要做什麼）
-function handleAct(act, el) {
-  const raw = el.dataset.i, i = +raw, p = player;
+// 第 5 步：原本一長串 if／else 改成「動作表」ACTIONS，每個動作一個函式，內容沒改。
+//   參數：el 被點的元素、i 第幾格（數字）、raw 原始的 data-i（可能是 'pack'、'med'）、p 角色
+//   回傳 STOP：做完就結束（不自動存檔、不重畫面板）；其他情況照舊：藏身處自動存檔，然後重畫面板
+const STOP = 'stop';
+const ACTIONS = {
   // ---- 野外 ----
-  if (act === 'take') {
+  take(el, i, raw, p) {
     const c = ui.loot, it = c.items[i], t = ITEMS[it.id].type;
     if (stackToMed(it)) { if (it.n <= 0) { c.items.splice(i, 1); c.found--; } beep(700, .03, .05); }   // 先疊到醫療欄上，全部疊完就結束
     if (it.n <= 0) {}
@@ -385,22 +386,22 @@ function handleAct(act, el) {
       if (t === 'throw' && !p.throwSel) p.throwSel = it.id;      // 還沒選投擲物就自動選
     }
     beep(700, .03, .05);
-  }
-  else if (act === 'put') { const it = p.bag[i]; removeAt(p.bag, i); ui.loot.items.unshift(it); ui.loot.found++; }
-  else if (act === 'unequip') {
+  },
+  put(el, i, raw, p) { const it = p.bag[i]; removeAt(p.bag, i); ui.loot.items.unshift(it); ui.loot.found++; },
+  unequip(el, i, raw, p) {
     if (raw === 'pack') {   // 卸下背包：只剩 10 格，背包本身也要佔一格
-      if (used(p.bag) + 1 > 10 || overflowAt(10)) { toast('背包第 11 格以後還有東西（或放不下），先拿出來再卸下背包！'); return; }
+      if (used(p.bag) + 1 > 10 || overflowAt(10)) { toast('背包第 11 格以後還有東西（或放不下），先拿出來再卸下背包！'); return STOP; }
       bagPut(p.bag, p.pack); p.pack = null;
     } else if (raw === 'med') {
-      if (bagFree(p.bag, bagCap()) < 0) { toast('背包滿了！'); return; }
+      if (bagFree(p.bag, bagCap()) < 0) { toast('背包滿了！'); return STOP; }
       bagPut(p.bag, p.med); p.med = null; p.healT = 0;
     } else {
-      if (bagFree(p.bag, bagCap()) < 0) { toast('背包滿了！'); return; }
+      if (bagFree(p.bag, bagCap()) < 0) { toast('背包滿了！'); return STOP; }
       bagPut(p.bag, p.weapons[i]); p.weapons[i] = null; p.reloadT = 0;
       if (!p.weapons[p.cur]) p.cur = p.weapons[0] ? 0 : 1;
     }
-  }
-  else if (act === 'equip') {
+  },
+  equip(el, i, raw, p) {
     const it = p.bag[i];
     if (ITEMS[it.id].type === 'pack') equipPack(it, p.bag, i);
     else {
@@ -409,25 +410,25 @@ function handleAct(act, el) {
       if (old) p.bag[i] = old; else removeAt(p.bag, i);       // 換下來的武器放回同一格
       p.weapons[slot] = it; p.cur = slot; p.reloadT = 0;
     }
-  }
-  else if (act === 'equipMed') { if (equipMed(p.bag, i)) p.healT = 0; }
-  else if (act === 'stashTab') stashTab = el.dataset.k;
-  else if (act === 'shopTab') shopTab = el.dataset.k;
-  else if (act === 'selThrow') { p.throwSel = p.bag[i].id; toast(`投擲物改成${ITEMS[p.throwSel].name}（按 G 丟）`); }
-  else if (act === 'unthrow') p.throwSel = null;
-  else if (act === 'sortBag') { sortList(p.bag); toast('背包整理好了'); beep(760, .05, .05, 'sine'); }
-  else if (act === 'sortStash') { sortList(save.stash); toast('倉庫整理好了'); beep(760, .05, .05, 'sine'); }
-  else if (act === 'use') { closeWindows(); startHeal(); return; }
-  else if (act === 'drop') {   // 丟在地上：在角色腳邊附近（稍微散開），顯示成漂浮的小圖示
+  },
+  equipMed(el, i, raw, p) { if (equipMed(p.bag, i)) p.healT = 0; },
+  stashTab(el) { stashTab = el.dataset.k; },
+  shopTab(el) { shopTab = el.dataset.k; },
+  selThrow(el, i, raw, p) { p.throwSel = p.bag[i].id; toast(`投擲物改成${ITEMS[p.throwSel].name}（按 G 丟）`); },
+  unthrow(el, i, raw, p) { p.throwSel = null; },
+  sortBag(el, i, raw, p) { sortList(p.bag); toast('背包整理好了'); beep(760, .05, .05, 'sine'); },
+  sortStash() { sortList(save.stash); toast('倉庫整理好了'); beep(760, .05, .05, 'sine'); },
+  use() { closeWindows(); startHeal(); return STOP; },
+  drop(el, i, raw, p) {   // 丟在地上：在角色腳邊附近（稍微散開），顯示成漂浮的小圖示
     const it = p.bag[i]; removeAt(p.bag, i); FLOOR = p.fl || null;
     for (let k = 0; k < 12; k++) {
       const a = rr(0, 6.28), d = rr(8, 18), x = p.x + Math.cos(a) * d, y = p.y + 4 + Math.sin(a) * d;
       if (!hitsWall(x, y, 3) || k === 11) { R.drops.push({ it, x, y, ph: rr(0, 6.28), fl: p.fl }); break; }   // 掉在玩家所在的樓層
     }
     beep(400, .04, .05, 'triangle');
-  }
+  },
   // ---- 藏身處：倉庫 ----
-  else if (act === 'withdraw') {
+  withdraw(el, i, raw, p) {
     const it = save.stash[i], t = ITEMS[it.id].type;
     if (stackToMed(it) && it.n <= 0) save.stash.splice(i, 1);  // 先疊到醫療欄上
     if (it.n <= 0) {}
@@ -438,18 +439,18 @@ function handleAct(act, el) {
       if (!moveItem(save.stash, i, p.bag, bagCap())) toast('背包滿了！');
       if (t === 'throw' && !p.throwSel) p.throwSel = it.id;
     }
-  }
-  else if (act === 'store') moveItem(p.bag, i, save.stash, Infinity);
-  else if (act === 'storeAll') { for (const it of p.bag) if (it) addItem(save.stash, { ...it }); p.bag.length = 0; toast('背包的東西都放進倉庫了'); beep(800, .06, .05, 'sine'); }
-  else if (act === 'unequipStash') {
+  },
+  store(el, i, raw, p) { moveItem(p.bag, i, save.stash, Infinity); },
+  storeAll(el, i, raw, p) { for (const it of p.bag) if (it) addItem(save.stash, { ...it }); p.bag.length = 0; toast('背包的東西都放進倉庫了'); beep(800, .06, .05, 'sine'); },
+  unequipStash(el, i, raw, p) {
     if (raw === 'pack') {
-      if (used(p.bag) > 10 || overflowAt(10)) { toast('背包第 11 格以後還有東西（或太多），先放一些進倉庫！'); return; }
+      if (used(p.bag) > 10 || overflowAt(10)) { toast('背包第 11 格以後還有東西（或太多），先放一些進倉庫！'); return STOP; }
       save.stash.push(p.pack); p.pack = null;
     } else if (raw === 'med') { addItem(save.stash, p.med); p.med = null;
     } else { save.stash.push(p.weapons[i]); p.weapons[i] = null; }
-  }
+  },
   // ---- 藏身處：商店 ----
-  else if (act === 'buy') {
+  buy(el, i, raw, p) {
     const [id, n, price] = SHOP[i];
     if (save.money >= price) {
       save.money -= price;
@@ -468,50 +469,59 @@ function handleAct(act, el) {
       }
       beep(1000, .05, .06, 'sine');
     }
-  }
-  else if (act === 'sell') { save.money += sellValue(p.bag[i]); removeAt(p.bag, i); beep(1000, .05, .06, 'sine'); }
-  else if (act === 'sellJunk') {
+  },
+  sell(el, i, raw, p) { save.money += sellValue(p.bag[i]); removeAt(p.bag, i); beep(1000, .05, .06, 'sine'); },
+  sellJunk(el, i, raw, p) {
     const plan = junkPlan();
     for (const [it, k] of plan.list) it.n -= k;
     removeEmpty(p.bag); save.money += plan.total;
     toast(`賣出無用道具，獲得 $${plan.total}`); beep(1200, .08, .06, 'sine');
-  }
+  },
   // ---- 藏身處：3D 列印機、CRT、床、出口 ----
-  else if (act === 'upgrade') {
+  upgrade(el) {
     const key = el.dataset.k, next = FACILITIES[key].levels[save.fac[key]];
+    // 第 5 步補上的檢查：原本只靠按鈕變灰擋住；已滿級、錢或材料不夠時不升級
+    if (!next || save.money < next.money || next.items.some(([id, n]) => countHome(id) < n)) { toast('錢或材料不夠，不能升級'); return; }
     save.money -= next.money; for (const [id, n] of next.items) takeHome(id, n);
     save.fac[key]++; facFlash = key;
     toast(`${FACILITIES[key].name}升到 Lv${save.fac[key] + 1}：${FACILITIES[key].info(save.fac[key])}`); beep(880, .2, .08, 'sine');
-  }
-  else if (act === 'claim') {
-    const tk = curTask();
-    if (tk.type === 'deliver') for (const [id, n] of tk.items) takeHome(id, n);
-    save.task.id = nextTaskId(); save.task.prog = 0; save.task.ext = false; beep(1000, .2, .08, 'sine');
-    if (tk.final) { save.won = true; syncLoadout(); writeSave(); showVictory(); return; }
-    save.money += tk.reward.money || 0;
-    for (const [id, n] of tk.reward.items || []) addItem(save.stash, makeItem(id, n));
+  },
+  claim() {                                                  // 任務規則在 03b_quests.js 的 questClaim
+    const tk = questClaim();
+    if (!tk) { toast('任務條件還沒達成'); return; }           // 第 5 步補上的檢查：原本只靠按鈕變灰擋住
+    beep(1000, .2, .08, 'sine');
+    if (tk.final) { syncLoadout(); writeSave(); showVictory(); return STOP; }
     toast(`完成任務「${tk.name}」！`);
-  }
-  else if (act === 'talent') {
+  },
+  talent(el) {
     const k = el.dataset.k;
     if (talentPoints() > 0 && TL(k) < TALENTS[k].max) { save.talents[k] = TL(k) + 1; beep(1000, .1, .06, 'sine'); }
-  }
-  else if (act === 'sleepMinus') sleepMin = Math.max(60, Math.ceil(sleepMin / 60) * 60 - 60);
-  else if (act === 'sleepPlus') sleepMin = Math.min(720, Math.floor(sleepMin / 60) * 60 + 60);
-  else if (act === 'sleepTo') { const d = (+el.dataset.k * 60 - save.clock + 1440) % 1440; sleepMin = d < 1 ? 1440 : d; }   // 剛好睡到那個時間
-  else if (act === 'sleepGo') {                              // 畫面變黑 → 時間跳過去 → 再亮起來
+  },
+  sleepMinus() { sleepMin = Math.max(60, Math.ceil(sleepMin / 60) * 60 - 60); },
+  sleepPlus() { sleepMin = Math.min(720, Math.floor(sleepMin / 60) * 60 + 60); },
+  sleepTo(el) { const d = (+el.dataset.k * 60 - save.clock + 1440) % 1440; sleepMin = d < 1 ? 1440 : d; },   // 剛好睡到那個時間
+  sleepGo() {                                                // 畫面變黑 → 時間跳過去 → 再亮起來
     const mins = sleepMin; closeWindows();
     irisSwap(() => { save.clock = (save.clock + mins) % 1440; writeSave(); toast(`睡醒了：${clockText(save.clock)}`); });
-    return;
-  }
-  else if (act === 'respec') { save.money -= respecCost(); save.talents = {}; toast('天賦已重置'); }
-  else if (act === 'map') { if (!MAPS[i].locked) selectedMap = i; }
-  else if (act === 'go') {   // 出發：關掉視窗 → 黑幕縮到角色身上 → 全黑時載入地圖 → 從角色身上擴大
+    return STOP;
+  },
+  respec() {
+    // 第 5 步補上的檢查：原本只靠按鈕變灰擋住；沒點過天賦、或錢不夠時不重置
+    if (talentSpent() <= 0 || save.money < respecCost()) { toast('錢不夠，不能重置天賦'); return; }
+    save.money -= respecCost(); save.talents = {}; toast('天賦已重置');
+  },
+  map(el, i) { if (!MAPS[i].locked) selectedMap = i; },
+  go() {   // 出發：關掉視窗 → 黑幕縮到角色身上 → 全黑時載入地圖 → 從角色身上擴大
     syncLoadout(); writeSave(); closeWindows(); const id = selectedMap;
-    irisClose(() => startLoading(id)); return;               // 第 196 項：全黑之後先播約 1 秒的讀取畫面，再載入地圖
-  }
-  else if (act === 'cancel') { closeWindows(); return; }
-  else if (act === 'reset') { if (confirm('確定要刪除存檔、從頭開始嗎？')) { save = newSave(); writeSave(); showScreen('hideout'); } return; }
+    irisClose(() => startLoading(id)); return STOP;          // 第 196 項：全黑之後先播約 1 秒的讀取畫面，再載入地圖
+  },
+  cancel() { closeWindows(); return STOP; },
+  reset() { if (confirm('確定要刪除存檔、從頭開始嗎？')) { save = newSave(); writeSave(); showScreen('hideout'); } return STOP; },
+};
+function handleAct(act, el) {
+  const raw = el.dataset.i, i = +raw;
+  const fn = ACTIONS[act];
+  if (fn && fn(el, i, raw, player) === STOP) return;
   if (state === 'hideout') { syncLoadout(); writeSave(); }
   refreshPanels();
 }

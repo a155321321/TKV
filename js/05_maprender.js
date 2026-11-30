@@ -350,35 +350,6 @@ function makeBasementCanvas(b) {
   drawRails(g, up.well, b.x * TILE, b.y * TILE);
   return c;
 }
-// 牢門的鎖：按住 E 撬開（約 3 秒，會發出聲音，附近的怪物會過來）
-const PRY_TIME = 3;
-function nearLockedDoor() {
-  const p = player, b = p.fl; if (!b || !b.basement) return null;
-  const tx = Math.floor(p.x / TILE), ty = Math.floor(p.y / TILE);
-  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-    const x = tx + dx, y = ty + dy; if (x < b.x || y < b.y || x >= b.x + b.w || y >= b.y + b.h) continue;
-    const i = (y - b.y) * b.w + x - b.x;
-    if (b.up.furn[i] === FURN.CELL_DOOR_LOCKED && Math.hypot(x * TILE + 8 - p.x, y * TILE + 8 - p.y) < 22) return { b, x, y, i };
-  }
-  return null;
-}
-function updatePry(dt) {
-  if (!R.pry) return;
-  const d = nearLockedDoor();
-  if (!keys.KeyE || !d || d.i !== R.pry.i) { R.pry = null; return; }      // 放開 E 或走開：中斷
-  R.pry.t += dt;
-  if ((R.pry.t * 6 | 0) !== (R.pry.k || 0)) { R.pry.k = R.pry.t * 6 | 0; beep(180 + rnd(60), .03, .03, 'square'); }   // 撬鎖的金屬聲
-  if (R.pry.t >= PRY_TIME) {
-    d.b.up.t[d.i] = T_FLOOR; d.b.up.furn[d.i] = FURN.CELL_DOOR_OPEN; d.b.up.cv = null;     // 牢門打開了（重畫地下室）
-    toast('🔓 牢門撬開了'); beep(420, .08, .06, 'triangle'); R.pry = null;
-  }
-}
-function startPry() {
-  const d = nearLockedDoor(); if (!d) return false;
-  R.pry = { i: d.i, t: 0 };
-  for (const e of R.enemies) if (e.fl === d.b && e.state === 'patrol' && dist(e, player) < 220) { e.state = 'chase'; e.lastX = player.x; e.lastY = player.y; e.lostT = 0; }   // 撬鎖的聲音：附近的怪物過來
-  return true;
-}
 // ---- 自然地面（第 111 項）----
 // 草地、泥土、院子這些「自然的地面」：① 大塊的深淺斑塊（不會整片同一個顏色）② 兩種地面交界的地方做成不規則的鋸齒、顏色混在一起
 // ③ 決定雜草、小花、落葉、蕨類放在哪裡（M.deco，每一幀另外畫，才會隨風搖擺；不擋移動、子彈、視線）
