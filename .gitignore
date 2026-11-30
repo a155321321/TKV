@@ -1,0 +1,8 @@
+# Godot 執行檔（這個網頁遊戲用不到，檔案很大，不放進版本紀錄）
+Godot/
+*.exe
+
+# 系統產生的檔案
+Thumbs.db
+desktop.ini
+.DS_Store
