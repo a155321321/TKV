@@ -9,10 +9,93 @@ const T_BIG = 11;                                                      // 公車
 const solidMove = v => v === T_WALL || v === T_TREE || v === T_CAR || v === T_FURN || v === T_WIN || v === T_AIR || v === T_BIG;   // 會擋住移動（樹＝只有樹幹那一格）
 const solidSight = v => v === T_WALL || v === T_TREE || v === T_BUSH || v === T_BIG;   // 會擋住視線（一般汽車比較矮，不擋；樹冠也不擋）
 
+// ---- 家具代號表（第 3 步整理）----
+// 地圖上每一格除了「格子種類」（上面的 T_*），還記了一個「家具代號」（M.furn、二樓／地下室的 up.furn），0＝沒有家具。
+// 原本程式裡直接寫數字（例如 12＝拒馬），現在改用這裡的名稱。數字本身沒有改，存在地圖裡的值也一樣。
+// 新增家具時：在這裡加一個新名稱和沒用過的數字（目前 23～30、58、77 以後沒用到）。
+const FURN = {
+  // 室內家具
+  SHELF: 1,            // 貨架（超市）；在地下室畫成鐵架子
+  REGISTER: 2,         // 收銀台
+  DESK: 3,             // 辦公桌
+  BED: 4,              // 床
+  SINK: 5,             // 流理台
+  LONG_TABLE: 14,      // 會議長桌
+  SOFA: 15,            // 沙發
+  ROUND_TABLE: 16,     // 小圓桌
+  BATHTUB: 17,         // 浴缸
+  BOOKCASE: 18,        // 書櫃
+  // 戶外、公園、停車場、加油站
+  FOUNTAIN_OLD: 6,     // 舊的 2×2 噴水池（第 144 項之後公園改用 FOUNTAIN）
+  BENCH: 7,            // 長椅
+  SLIDE: 8,            // 溜滑梯
+  GAS_PUMP: 9,         // 加油機
+  LUMBER: 10,          // 建材堆（工地）
+  PLANTER: 19,         // 停車場的花圃
+  PAY_MACHINE: 20,     // 停車場繳費機
+  FOUNTAIN: 21,        // 圓形噴水池（3×3）
+  POND: 22,            // 池塘
+  // 地下室出口、封鎖線
+  HATCH: 11,           // 出生點旁的地下室出口
+  BARRICADE: 12,       // 拒馬（封鎖線，真的沒路時可以拆）
+  JERSEY: 13,          // 水泥護欄（封鎖線、檢查站門柱）
+  // 樓梯間（第 103、157、167 項）
+  STAIR_LANDING: 31,   // 轉身的平台
+  STAIR_UP: 32,        // 往上走的台階
+  STAIR_DOWN: 33,      // 往下走的台階
+  STAIR_BOTTOM: 34,    // 樓梯底部（舊的畫法）
+  STAIR_RAIL: 35,      // 樓梯井的欄杆（二樓看下面）
+  STAIR_WALL_1: 36,    // 第一段樓梯的上方（從上一層看＝室內牆）
+  STAIR_WALL_2: 37,    // 一樓看到的第二段樓梯（室內牆）
+  STAIR_TO_B1: 38,     // 往地下室走的樓梯（一樓這段）
+  STAIR_B1_WALL: 39,   // 往地下室那段（一樓走不到，畫成室內牆）
+  // 倉庫（第 158 項）
+  FENCE: 40,           // 鐵網（真的沒路時可以剪開）
+  FORKLIFT: 41,        // 堆高機
+  RACK: 42,            // 高貨架
+  PALLET: 43,          // 棧板
+  WORKBENCH: 44,       // 工作台
+  GATE_POST: 45,       // 大門的門柱
+  // 空地、菜園（第 161、169 項）
+  RUBBLE: 46,          // 碎磚堆（走得過去）
+  SCARECROW: 48,       // 稻草人
+  TENT: 49,            // 帳篷
+  CAMPFIRE: 50,        // 熄掉的營火
+  GARDEN_FENCE: 53,    // 菜園的矮木籬笆
+  // 警察局（第 157 項）
+  POLICE_FENCE: 47,    // 警察局圍牆（矮牆＋鐵欄杆）
+  GUN_RACK: 51,        // 槍架
+  BUNK: 52,            // 宿舍上下鋪
+  CELL_BARS: 54,       // 拘留室鐵欄杆
+  CELL_DOOR_OPEN: 55,  // 打開的牢門
+  CELL_DOOR_LOCKED: 56,// 鎖住的牢門（按住 E 撬開）
+  CELL_BED: 57,        // 拘留室床板
+  CHAIR: 59,           // 椅子（偵訊室）
+  // 檢查站、路障（第 173、175、176、184 項）
+  WORK_LIGHT: 60,      // 工地照明燈
+  SANDBAGS: 61,        // 沙包（裝飾，不擋路）
+  FALLEN_FENCE: 62,    // 倒在地上的籬笆
+  ROADBLOCK: 63,       // 死路盡頭的施工路障
+  CONTAINER_H: 64,     // 橫的大貨櫃（64、65 兩種輪流）
+  CONTAINER_H2: 65,
+  CONTAINER_V: 66,     // 直的大貨櫃（66、67 兩種輪流）
+  CONTAINER_V2: 67,
+  SANDBAG_WALL: 68,    // 沙包牆（擋路）
+  WARNING_SIGN: 69,    // 警告牌
+  FALLEN_CONE: 70,     // 倒下的交通錐
+  SHELL_CASINGS: 71,   // 地上的彈殼
+  // 公園入口（第 185 項）
+  PARK_PILLAR: 72,     // 石柱門柱
+  TRASH_BIN: 73,       // 垃圾桶
+  PARK_MAP_SIGN: 74,   // 公園地圖告示牌
+  FLOWER_BED: 75,      // 矮花圃
+  HEDGE: 76,           // 修剪過的矮灌木
+};
+
 // 找一條從 a 到 b 的路（格子座標）：空地走起來便宜、樹很貴（要砍）、牆／車／家具走不過去
 // 如果最便宜的路要經過樹，就把路上的樹砍掉，通道寬 2 格；本來就走得到的話什麼都不改
 // （拒馬、水泥護欄也可以拆，但比樹更貴 → 只有真的沒路時才會拆開封鎖線）
-const isBarrier = (t, furn, i) => t[i] === T_FURN && furn && (furn[i] === 12 || furn[i] === 13 || furn[i] === 40);   // 40：倉庫的鐵網（真的沒路時可以剪開）
+const isBarrier = (t, furn, i) => t[i] === T_FURN && furn && (furn[i] === FURN.BARRICADE || furn[i] === FURN.JERSEY || furn[i] === FURN.FENCE);   // 40：倉庫的鐵網（真的沒路時可以剪開）
 function carvePath(t, W, H, a, b, furn) {
   const N = W * H, cost = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1);
   const start = a[1] * W + a[0], goal = b[1] * W + b[0];
@@ -181,14 +264,14 @@ function genMap(mapId) {
     curve(plazas[0][0], plazas[0][1], plazas[1][0], plazas[1][1]);          // 兩個廣場之間
     paint(plazas[0][0] + .5, plazas[0][1] + .5, 3.2); paint(plazas[1][0] + .5, plazas[1][1] + .5, 2.2);
     // 噴水池在比較大的那個廣場；小池塘在草地上（離步道遠一點）
-    const [fx, fy] = plazas[0]; putFurn(fx - 1, fy - 1, 3, 3, 21); fountains.push({ x: fx * TILE + 8, y: fy * TILE + 8 });
+    const [fx, fy] = plazas[0]; putFurn(fx - 1, fy - 1, 3, 3, FURN.FOUNTAIN); fountains.push({ x: fx * TILE + 8, y: fy * TILE + 8 });
     const grass = (x, y) => zone[y * W + x] === 3 && get(x, y) === T_G;
     for (let k = 0; k < 60; k++) {                           // 池塘：不規則的一塊水（3～4 格寬）
       const px = x0 + 4 + rnd(w - 8), py = y0 + 4 + rnd(h - 8), r = rr(1.8, 2.6);
       let ok = true;
       for (let y = Math.floor(py - r - 1); y <= py + r + 1 && ok; y++) for (let x = Math.floor(px - r - 1); x <= px + r + 1 && ok; x++) if (!grass(x, y)) ok = false;
       if (!ok) continue;
-      for (let y = Math.floor(py - r); y <= py + r; y++) for (let x = Math.floor(px - r); x <= px + r; x++) if (Math.hypot((x - px) * .9, y - py) <= r + rr(-.4, .4)) { set(x, y, T_FURN); furn[y * W + x] = 22; }
+      for (let y = Math.floor(py - r); y <= py + r; y++) for (let x = Math.floor(px - r); x <= px + r; x++) if (Math.hypot((x - px) * .9, y - py) <= r + rr(-.4, .4)) { set(x, y, T_FURN); furn[y * W + x] = FURN.POND; }
       break;
     }
     for (let k = 0; k < 8; k++) {                            // 樹林、灌木：一群一群（不長在步道上）
@@ -201,14 +284,14 @@ function genMap(mapId) {
       const bx = x0 + 2 + rnd(w - 5), by = y0 + 2 + rnd(h - 4);
       if (!grass(bx, by) || !grass(bx + 1, by)) continue;
       if (!(zone[(by + 1) * W + bx] === 4 || zone[(by - 1) * W + bx] === 4)) continue;
-      putFurn(bx, by, 2, 1, 7); n++;
+      putFurn(bx, by, 2, 1, FURN.BENCH); n++;
     }
     for (let k = 0; k < 2; k++) for (let t = 0; t < 40; t++) {   // 花圃
       const bx = x0 + 2 + rnd(w - 5), by = y0 + 2 + rnd(h - 4);
-      if (grass(bx, by) && grass(bx + 1, by) && grass(bx, by + 1) && grass(bx + 1, by + 1)) { putFurn(bx, by, 2, 1, 19); break; }
+      if (grass(bx, by) && grass(bx + 1, by) && grass(bx, by + 1) && grass(bx + 1, by + 1)) { putFurn(bx, by, 2, 1, FURN.PLANTER); break; }
     }
     const corners = [[x0 + 2, y0 + 2], [x0 + w - 4, y0 + 2], [x0 + 2, y0 + h - 4], [x0 + w - 4, y0 + h - 4]].sort(() => Math.random() - .5);
-    for (const [sx, sy] of corners) if (grass(sx, sy) && grass(sx + 1, sy) && grass(sx, sy + 1) && grass(sx + 1, sy + 1)) { putFurn(sx, sy, 2, 2, 8); break; }   // 溜滑梯在一角
+    for (const [sx, sy] of corners) if (grass(sx, sy) && grass(sx + 1, sy) && grass(sx, sy + 1) && grass(sx + 1, sy + 1)) { putFurn(sx, sy, 2, 2, FURN.SLIDE); break; }   // 溜滑梯在一角
     for (let i = 0; i < 3; i++) { const x = x0 + 2 + rnd(w - 4), y = y0 + 2 + rnd(h - 4); if (grass(x, y)) addContainer('crate', x, y); }
     for (let i = 0; i < 3; i++) guard('dog', x0 + 1, y0 + 1, w - 2, h - 2, T_G);
     riotSpots.push([x0 + 2, y0 + 2, w - 4, h - 4, T_G]);
@@ -231,17 +314,17 @@ function genMap(mapId) {
         let stop = false; for (const k of [-1, 0, 1]) { const [x, y] = P(ga + k, d); if (get(x, y) === T_FURN) stop = true; else pave(x, y); }
         if (stop) break;
       }
-      for (const k of [-2, 2]) { const [x, y] = P(ga + k, 0); set(x, y, T_FURN); furn[y * W + x] = 72; setZ(x, y, 3); }   // 門柱
+      for (const k of [-2, 2]) { const [x, y] = P(ga + k, 0); set(x, y, T_FURN); furn[y * W + x] = FURN.PARK_PILLAR; setZ(x, y, 3); }   // 門柱
       parkGatesL.push({ s, a: ga, p0: P(ga - 2, 0), p1: P(ga + 2, 0) });
       // 第 200 項：入口附近不放路燈。① 入口那排＋往外 1 排、入口中心左右各 4 格；② 馬路對面正對入口的地方（往外 2～6 排、左右各 2 格，馬路本身本來就不放）
       const box = (a1, d1, a2, d2) => { const [xa, ya] = P(a1, d1), [xb, yb] = P(a2, d2); noLamp.push([Math.min(xa, xb), Math.min(ya, yb), Math.max(xa, xb), Math.max(ya, yb)]); };
       box(ga - 4, 0, ga + 4, -1); box(ga - 2, -2, ga + 2, -6);
       const grassAt = (x, y) => get(x, y) === T_G && zone[y * W + x] === 3 && !furn[y * W + x];
       const sideK = Math.random() < .5 ? -1 : 1;
-      { const [x, y] = P(ga + sideK * 3, 1); if (grassAt(x, y)) { set(x, y, T_FURN); furn[y * W + x] = 73; } }   // 垃圾桶
-      { const [x, y] = P(ga - sideK * 3, 2); if (grassAt(x, y)) { set(x, y, T_FURN); furn[y * W + x] = 74; } }   // 公園地圖告示牌
-      if (s === 'n' || s === 's') { const [x, y] = P(ga + sideK * 3, 3), [x2] = P(ga + sideK * 4, 3); const xl = Math.min(x, x2); if (grassAt(xl, y) && grassAt(xl + 1, y)) putFurn(xl, y, 2, 1, 7); }   // 長椅
-      for (const k of [-4, -3, 3, 4]) { const [x, y] = P(ga + k, 0); if (get(x, y) === T_G && !furn[y * W + x]) furn[y * W + x] = 75; }   // 入口兩旁的矮花圃
+      { const [x, y] = P(ga + sideK * 3, 1); if (grassAt(x, y)) { set(x, y, T_FURN); furn[y * W + x] = FURN.TRASH_BIN; } }   // 垃圾桶
+      { const [x, y] = P(ga - sideK * 3, 2); if (grassAt(x, y)) { set(x, y, T_FURN); furn[y * W + x] = FURN.PARK_MAP_SIGN; } }   // 公園地圖告示牌
+      if (s === 'n' || s === 's') { const [x, y] = P(ga + sideK * 3, 3), [x2] = P(ga + sideK * 4, 3); const xl = Math.min(x, x2); if (grassAt(xl, y) && grassAt(xl + 1, y)) putFurn(xl, y, 2, 1, FURN.BENCH); }   // 長椅
+      for (const k of [-4, -3, 3, 4]) { const [x, y] = P(ga + k, 0); if (get(x, y) === T_G && !furn[y * W + x]) furn[y * W + x] = FURN.FLOWER_BED; }   // 入口兩旁的矮花圃
     }
     // 沿著有路的那幾面：斷斷續續的矮灌木（入口前後 5 格不種）
     for (const s of sides) {
@@ -251,7 +334,7 @@ function genMap(mapId) {
       for (let a = A0, on = Math.random() < .5, run = ri(1, 3); a <= A1; a++, run--) {
         if (run <= 0) { on = !on; run = on ? ri(2, 4) : ri(1, 3); }
         if (!on || gs.some(g0 => Math.abs(a - g0) <= 5)) continue;
-        const [x, y] = P(a); if (get(x, y) === T_G && !furn[y * W + x] && zone[y * W + x] !== 4) furn[y * W + x] = 76;
+        const [x, y] = P(a); if (get(x, y) === T_G && !furn[y * W + x] && zone[y * W + x] !== 4) furn[y * W + x] = FURN.HEDGE;
       }
     }
   }
@@ -269,25 +352,25 @@ function genMap(mapId) {
     const ix = x0 + 1, iy = y0 + 1, v = rnd(3);
     if (v === 0) {                                            // A：兩排橫的貨架＋收銀台
       for (const row of [iy + 1, iy + 4]) for (const sx of [ix + 1, ix + 8, ix + 15]) {
-        putFurn(sx, row, 5, 1, 1);
+        putFurn(sx, row, 5, 1, FURN.SHELF);
         if (Math.random() > .3) contIf('shelf', sx + rnd(5), row + 1);
         if (Math.random() > .5) contIf('shelf', sx + rnd(5), row - 1);
       }
-      furnIf(ix + 6, iy + 6, 2, 1, 2); furnIf(ix + 13, iy + 6, 2, 1, 2);
+      furnIf(ix + 6, iy + 6, 2, 1, FURN.REGISTER); furnIf(ix + 13, iy + 6, 2, 1, FURN.REGISTER);
       contIf('register', ix + 8, iy + 6); if (Math.random() > .4) contIf('register', ix + 15, iy + 6);
     } else if (v === 1) {                                     // B：直的貨架一排排，收銀台在右側
       for (const sx of [ix + 2, ix + 6, ix + 10, ix + 14, ix + 18]) {
-        furnIf(sx, iy + 1, 1, 4, 1);
+        furnIf(sx, iy + 1, 1, 4, FURN.SHELF);
         if (Math.random() > .3) contIf('shelf', sx + 1, iy + 1 + rnd(4));
         if (Math.random() > .5) contIf('shelf', sx - 1, iy + 1 + rnd(4));
       }
-      for (const ry of [iy + 1, iy + 4]) { furnIf(ix + 22, ry, 1, 2, 2); contIf('register', ix + 21, ry); }
+      for (const ry of [iy + 1, iy + 4]) { furnIf(ix + 22, ry, 1, 2, FURN.REGISTER); contIf('register', ix + 21, ry); }
     } else {                                                  // C：前面賣場、後面用內牆隔出倉庫（從一個小門進去）
       innerWall(ix, iy + 3, ix + w - 3, iy + 3);
       const dx = ix + 4 + rnd(w - 10); innerDoor(dx, iy + 3, dx + 1, iy + 3);
       for (let k = 0; k < 6; k++) contIf(Math.random() < .25 ? 'milcrate' : 'crate', ix + rnd(w - 2), iy + rnd(3));   // 倉庫：很多箱子
-      for (const sx of [ix + 1, ix + 8, ix + 15]) { if (furnIf(sx, iy + 5, 5, 1, 1)) { if (Math.random() > .3) contIf('shelf', sx + rnd(5), iy + 4); if (Math.random() > .5) contIf('shelf', sx + rnd(5), iy + 6); } }
-      furnIf(ix + 9, iy + 7, 2, 1, 2); contIf('register', ix + 11, iy + 7);
+      for (const sx of [ix + 1, ix + 8, ix + 15]) { if (furnIf(sx, iy + 5, 5, 1, FURN.SHELF)) { if (Math.random() > .3) contIf('shelf', sx + rnd(5), iy + 4); if (Math.random() > .5) contIf('shelf', sx + rnd(5), iy + 6); } }
+      furnIf(ix + 9, iy + 7, 2, 1, FURN.REGISTER); contIf('register', ix + 11, iy + 7);
     }
     for (let i = 0; i < 3; i++) guard('raider', ix, iy, w - 2, h - 2);
     riotSpots.push([ix, iy, w - 2, h - 2, T_FLOOR]);
@@ -304,14 +387,14 @@ function genMap(mapId) {
       innerWall(wx, ly + 1, wx, ly + 8);
       const dy = ly + 2 + rnd(5); innerDoor(wx, dy, wx, dy + 1);
     }
-    furnIf(lx + 12, ly + 6, 3, 1, 2);                         // 接待櫃台
+    furnIf(lx + 12, ly + 6, 3, 1, FURN.REGISTER);                         // 接待櫃台
     officeWing(lx, ly, rnd(4)); officeWing(lx + 15, ly, rnd(4));
     for (let i = ri(3, 4); i > 0; i--) guard('raider', lx + 1, ly + 1, OW - 2, 8);
     riotSpots.push([lx + 1, ly + 1, OW - 2, 8, T_FLOOR]);
   }
   // 辦公室的一半（原本一整棟的 4 種格局）：lx 是這一半的左邊（x 1～10 是房間）
   function officeWing(lx, ly, v) {
-    const X = d => lx + d, Y = d => ly + d, desk = (dx, dy, cdy) => { if (furnIf(X(dx), Y(dy), 2, 1, 3) && Math.random() > .3) contIf('desk', X(dx) + rnd(2), Y(cdy)); };
+    const X = d => lx + d, Y = d => ly + d, desk = (dx, dy, cdy) => { if (furnIf(X(dx), Y(dy), 2, 1, FURN.DESK) && Math.random() > .3) contIf('desk', X(dx) + rnd(2), Y(cdy)); };
     if (v === 0) {                                            // A：用內牆隔成 3 間
       innerWall(X(6), Y(1), X(6), Y(8)); innerDoor(X(6), Y(3), X(6), Y(4));
       innerWall(X(7), Y(5), X(10), Y(5)); innerDoor(X(8), Y(5), X(9), Y(5));
@@ -331,8 +414,8 @@ function genMap(mapId) {
     } else {                                                  // D：會議室（長桌）＋茶水間＋小辦公室
       innerWall(X(6), Y(1), X(6), Y(8)); innerDoor(X(6), Y(6), X(6), Y(7));
       innerWall(X(7), Y(4), X(10), Y(4)); innerDoor(X(8), Y(4), X(9), Y(4));
-      furnIf(X(2), Y(3), 3, 2, 14); contIf('filing', X(1), Y(1)); contIf('filing', X(1), Y(8));   // 會議長桌
-      furnIf(X(7), Y(1), 2, 1, 5); contIf('fridge', X(10), Y(1));                                 // 茶水間：流理台、冰箱
+      furnIf(X(2), Y(3), 3, 2, FURN.LONG_TABLE); contIf('filing', X(1), Y(1)); contIf('filing', X(1), Y(8));   // 會議長桌
+      furnIf(X(7), Y(1), 2, 1, FURN.SINK); contIf('fridge', X(10), Y(1));                                 // 茶水間：流理台、冰箱
       desk(8, 8, 7);
     }
   }
@@ -363,7 +446,7 @@ function genMap(mapId) {
     for (let y = fy0; y <= fy1; y++) for (let x = fx0; x <= fx1; x++) {
       if (!(x === fx0 || x === fx1 || y === fy0 || y === fy1) || holes.has(x + ',' + y)) continue;
       if (isGate(x, y)) continue;                                                // 大門（5 格寬，開著）
-      putFurn(x, y, 1, 1, isPost(x, y) ? 45 : 40);
+      putFurn(x, y, 1, 1, isPost(x, y) ? FURN.GATE_POST : FURN.FENCE);
     }
     // 第 160 項：大門前面那段人行道改成水泥車道（貨車進出），倉庫範圍裡不放路燈（外圍四個角除外）
     for (let k = ga - 1; k <= ga + 5; k++) { if (gSide === 's') setZ(k, y0 + h - 1, 6); else setZ(gSide === 'w' ? x0 : x0 + w - 1, k, 6); }
@@ -392,21 +475,21 @@ function genMap(mapId) {
     const left = Math.random() < .5, rx0 = left ? ix : ix + iw - 6, wallX = left ? ix + 6 : ix + iw - 7;
     innerWall(wallX, iy, wallX, iy + 4); innerWall(Math.min(rx0, wallX), iy + 4, Math.max(rx0 + 5, wallX), iy + 4);
     innerDoor(rx0 + 2, iy + 4, rx0 + 3, iy + 4);
-    furnIf(rx0 + 1, iy + 1, 2, 1, 3); contIf('desk', rx0 + 1 + rnd(2), iy + 2); contIf('filing', left ? rx0 + 5 : rx0, iy);
+    furnIf(rx0 + 1, iy + 1, 2, 1, FURN.DESK); contIf('desk', rx0 + 1 + rnd(2), iy + 2); contIf('filing', left ? rx0 + 5 : rx0, iy);
     riotSpots.push([rx0, iy, 6, 4, T_FLOOR]);
     const inOffice = (x, y) => x >= Math.min(rx0, wallX) - 1 && x <= Math.max(rx0 + 5, wallX) + 1 && y <= iy + 5;
     // 高貨架：一排一排（每段 5 格，中間留 2 格的走道），下面的走道放倉庫木箱；最南邊 3 排是裝卸區，不放貨架
     for (let ry = iy + 1; ry <= iy + ih - 4; ry += 3) for (let sx = ix + 1; sx + 4 <= ix + iw - 2; sx += 7) {
       let ok = true; for (let k = 0; k < 5; k++) if (inOffice(sx + k, ry)) ok = false;
-      if (!ok || !furnIf(sx, ry, 5, 1, 42)) continue;
+      if (!ok || !furnIf(sx, ry, 5, 1, FURN.RACK)) continue;
       if (Math.random() < .55) contIf('wcrate', sx + rnd(5), ry + 1);
     }
     // 裝卸區：堆高機、棧板、工作台＋工具箱
     const ly = iy + ih - 3;
-    for (let k = 0, n = 0; k < 30 && n < ri(1, 2); k++) if (furnIf(ix + 2 + rnd(iw - 5), ly + rnd(2), 2, 1, 41)) n++;
-    for (let k = 0, n = 0; k < 40 && n < ri(3, 5); k++) { const px = ix + 1 + rnd(iw - 2), py = ly + rnd(3); if (furnIf(px, py, 1, 1, 43)) { n++; if (Math.random() < .4) contIf('wcrate', px + (Math.random() < .5 ? -1 : 1), py); } }
+    for (let k = 0, n = 0; k < 30 && n < ri(1, 2); k++) if (furnIf(ix + 2 + rnd(iw - 5), ly + rnd(2), 2, 1, FURN.FORKLIFT)) n++;
+    for (let k = 0, n = 0; k < 40 && n < ri(3, 5); k++) { const px = ix + 1 + rnd(iw - 2), py = ly + rnd(3); if (furnIf(px, py, 1, 1, FURN.PALLET)) { n++; if (Math.random() < .4) contIf('wcrate', px + (Math.random() < .5 ? -1 : 1), py); } }
     const benchX = left ? ix + iw - 1 : ix;                                     // 工作台靠在沒有管理室的那一邊牆上
-    if (furnIf(benchX, ly - 2, 1, 2, 44)) { contIf('toolbox', benchX + (left ? -1 : 1), ly - 2); contIf('toolbox', benchX + (left ? -1 : 1), ly - 1); }
+    if (furnIf(benchX, ly - 2, 1, 2, FURN.WORKBENCH)) { contIf('toolbox', benchX + (left ? -1 : 1), ly - 2); contIf('toolbox', benchX + (left ? -1 : 1), ly - 1); }
     for (let k = 0; k < 20; k++) { const tx = ix + 1 + rnd(iw - 2), ty = ly + rnd(3); if (get(tx, ty) === T_FLOOR && !nearDoor(tx, ty)) { addContainer('toolbox', tx, ty); break; } }
     // 貨場的大貨櫃（每個 1×4 格，用大型車輛的方式畫；有的並排兩個看起來像一大疊）
     const nearGate = (x, y) => (gSide === 's' ? y >= fy1 - 2 : gSide === 'w' ? x <= fx0 + 2 : x >= fx1 - 2) && along(x, y) >= ga - 1 && along(x, y) <= ga + 5;
@@ -756,16 +839,16 @@ function genMap(mapId) {
     else door2(bx + bw - 1, iy + ih - 3, 1, 0);                               // 3×1：東邊的門通往停車場
     // 槍械室（左上角）、證物室（右上角）：5×4 的小房間
     innerWall(ix + 5, iy, ix + 5, iy + 4); innerWall(ix, iy + 4, ix + 5, iy + 4); innerDoor(ix + 2, iy + 4, ix + 3, iy + 4);
-    furnIf(ix + 1, iy, 3, 1, 51); contIf('gunlocker', ix, iy + 1); if (Math.random() < .6) contIf('gunlocker', ix + 4, iy + 1);
+    furnIf(ix + 1, iy, 3, 1, FURN.GUN_RACK); contIf('gunlocker', ix, iy + 1); if (Math.random() < .6) contIf('gunlocker', ix + 4, iy + 1);
     const ex = ix + iw - 5;
     innerWall(ex - 1, iy, ex - 1, iy + 4); innerWall(ex - 1, iy + 4, ix + iw - 1, iy + 4); innerDoor(ex + 1, iy + 4, ex + 2, iy + 4);
-    furnIf(ex + 1, iy, 3, 1, 1); for (let k = ri(2, 3); k > 0; k--) contIf('evidence', ex + rnd(5), iy + 1 + rnd(2));
+    furnIf(ex + 1, iy, 3, 1, FURN.SHELF); for (let k = ri(2, 3); k > 0; k--) contIf('evidence', ex + rnd(5), iy + 1 + rnd(2));
     b.wellSpots = [{ c0: ix + 6, r0: iy }, { c0: ex - 6, r0: iy }];            // 往 2F、往地下室的樓梯間（5×5）
     // 大廳：服務台（長櫃台）＋等候椅；辦公區：辦公桌、檔案櫃（不擋到樓梯間）
     const ly = iy + ih - 3;
-    furnIf(mainX - 1, ly, 4, 1, 2); contIf('desk', mainX + rnd(2), ly - 1);
-    for (const sx of [ix + 1, ix + iw - 3]) furnIf(sx, iy + ih - 1, 2, 1, 7);
-    for (let k = 0; k < 4; k++) { const dx = ix + 1 + rnd(iw - 3), dy = iy + 6 + rnd(Math.max(1, ih - 8)); if (Math.abs(dx - mainX) > 3 && furnIf(dx, dy, 2, 1, 3) && Math.random() < .6) contIf('desk', dx + rnd(2), dy + 1); }
+    furnIf(mainX - 1, ly, 4, 1, FURN.REGISTER); contIf('desk', mainX + rnd(2), ly - 1);
+    for (const sx of [ix + 1, ix + iw - 3]) furnIf(sx, iy + ih - 1, 2, 1, FURN.BENCH);
+    for (let k = 0; k < 4; k++) { const dx = ix + 1 + rnd(iw - 3), dy = iy + 6 + rnd(Math.max(1, ih - 8)); if (Math.abs(dx - mainX) > 3 && furnIf(dx, dy, 2, 1, FURN.DESK) && Math.random() < .6) contIf('desk', dx + rnd(2), dy + 1); }
     for (let k = 0; k < 2; k++) contIf('filing', ix + rnd(iw), iy + 5 + rnd(Math.max(1, ih - 6)));
     // 停車場（矮牆＋鐵欄杆圍起來）
     const px0 = four ? x0 + 1 : bx + bw, py0 = four ? by + bh : y0 + 1, px1 = x0 + w - 2, py1 = y0 + h - 2;
@@ -774,11 +857,11 @@ function genMap(mapId) {
       const edge = four ? x === px0 || x === px1 || y === py1 : x === px1 || y === py1 || y === py0;   // 3×1：靠建築那一邊不圍（建築的側門直接通到停車場）
       if (!edge || get(x, y) !== T_G) continue;
       if (y === py1 && x >= gateX && x < gateX + gateW) continue;                // 正門
-      putFurn(x, y, 1, 1, 47);
+      putFurn(x, y, 1, 1, FURN.POLICE_FENCE);
     }
     const side = four ? (Math.random() < .5 ? px0 : px1) : px1, sy = py0 + 2 + rnd(Math.max(1, py1 - py0 - 4));   // 側面的小門
     for (const yy of [sy]) if (get(side, yy) === T_FURN) { set(side, yy, T_G); furn[yy * W + side] = 0; }
-    putFurn(gateX, py1, 1, 1, 12); if (Math.random() < .6) putFurn(gateX + gateW - 1, py1, 1, 1, 13);   // 正門的拒馬、護欄（只擋一半）
+    putFurn(gateX, py1, 1, 1, FURN.BARRICADE); if (Math.random() < .6) putFurn(gateX + gateW - 1, py1, 1, 1, FURN.JERSEY);   // 正門的拒馬、護欄（只擋一半）
     // 警車：停在停車場裡（黑白車身、車頂警示燈；有的燈還在閃）
     for (let k = 0, n = 0; k < 40 && n < ri(2, 4); k++) {
       const cx = px0 + 1 + rnd(Math.max(1, px1 - px0 - 2)), cy = py0 + 1 + rnd(Math.max(1, py1 - py0 - 2));
@@ -796,16 +879,16 @@ function genMap(mapId) {
     if (iw >= 5 && Math.random() < .5) {
       const wx = ix + iw - 2; innerWall(wx, iy, wx, iy + ih - 1); innerDoor(wx, iy + (ih >> 1));
       for (let k = 0; k < 2; k++) contIf('crate', wx + 1, iy + rnd(ih));
-    } else furnIf(ix, iy, 2, 1, 4);
+    } else furnIf(ix, iy, 2, 1, FURN.BED);
   }
   // 加油站（1 個街區）：水泥地、加油機兩排、一間便利商店（貨架、收銀台），有 1 個掠奪者守著
   function makeGasStation(lx, ly) {
     for (let y = ly + 1; y < ly + 9; y++) for (let x = lx + 1; x < lx + 11; x++) setZ(x, y, 6);
     building(lx + 5, ly + 1, 6, 5, 'shop');
-    if (canFurn(lx + 6, ly + 2, 3, 1)) { putFurn(lx + 6, ly + 2, 3, 1, 1); addContainer('shelf', lx + 6 + rnd(3), ly + 3); }   // 不擋門口才放
-    if (canFurn(lx + 9, ly + 4, 1, 1)) putFurn(lx + 9, ly + 4, 1, 1, 2);
+    if (canFurn(lx + 6, ly + 2, 3, 1)) { putFurn(lx + 6, ly + 2, 3, 1, FURN.SHELF); addContainer('shelf', lx + 6 + rnd(3), ly + 3); }   // 不擋門口才放
+    if (canFurn(lx + 9, ly + 4, 1, 1)) putFurn(lx + 9, ly + 4, 1, 1, FURN.REGISTER);
     addContainer('register', lx + 8, ly + 4);
-    for (const px of [lx + 2, lx + 5, lx + 8]) putFurn(px, ly + 7, 1, 1, 9);   // 加油機
+    for (const px of [lx + 2, lx + 5, lx + 8]) putFurn(px, ly + 7, 1, 1, FURN.GAS_PUMP);   // 加油機
     if (Math.random() < .7) putCar(lx + 2, ly + 3);              // 停在加油機旁的廢棄車
     guard('raider', lx + 1, ly + 6, 10, 2, T_G);
   }
@@ -815,7 +898,7 @@ function genMap(mapId) {
   //   中間背對背那兩列的最上面：花圃＋繳費機；兩條車道的上下兩端接人行道（出入口）
   function makeParkingLot(lx, ly) {
     for (let y = ly + 1; y < ly + 9; y++) for (let x = lx + 1; x < lx + 11; x++) setZ(x, y, 5);
-    putFurn(lx + 5, ly + 1, 3, 1, 19); putFurn(lx + 8, ly + 1, 1, 1, 20);   // 花圃、繳費機
+    putFurn(lx + 5, ly + 1, 3, 1, FURN.PLANTER); putFurn(lx + 8, ly + 1, 1, 1, FURN.PAY_MACHINE);   // 花圃、繳費機
     const stalls = [];
     for (let y = ly + 1; y <= ly + 8; y++) stalls.push([lx + 1, y, 1]);      // [左邊那格的 x, y, 車頭方向]
     for (let y = ly + 2; y <= ly + 8; y++) { stalls.push([lx + 5, y, -1]); stalls.push([lx + 7, y, 1]); }
@@ -833,7 +916,7 @@ function genMap(mapId) {
       const edge = x === bx || y === by || x === bx + bw - 1 || y === by + bh - 1;
       if (edge && Math.random() < .55) set(x, y, T_WALL);
     }
-    for (let k = 0; k < 2; k++) { const x = lx + 1 + rnd(8), y = Math.random() < .5 ? ly + 1 : ly + 8; if (areaIs(x, y, 2, 1, T_G)) putFurn(x, y, 2, 1, 10); }   // 建材堆
+    for (let k = 0; k < 2; k++) { const x = lx + 1 + rnd(8), y = Math.random() < .5 ? ly + 1 : ly + 8; if (areaIs(x, y, 2, 1, T_G)) putFurn(x, y, 2, 1, FURN.LUMBER); }   // 建材堆
     for (let k = 0; k < 2; k++) addContainer('crate', bx + 1 + rnd(bw - 2), by + 1 + rnd(bh - 2));
   }
   // ---- 第 169 項：菜園（2×1 或 1×2 個街區，中間的馬路也變成田）----
@@ -884,7 +967,7 @@ function genMap(mapId) {
       isFence.delete(x + ',' + y); isFence.delete(nb[0] + ',' + nb[1]); gapsAt.push([x, y]); n--;
     }
     const fallen = new Set(); for (let n = ri(1, 2); n > 0; n--) { const [x, y] = fence[rnd(fence.length)]; if (isFence.has(x + ',' + y)) { isFence.delete(x + ',' + y); fallen.add(x + ',' + y); } }   // 倒掉的幾段
-    for (const [x, y] of fence) { if (isFence.has(x + ',' + y)) putFurn(x, y, 1, 1, 53); else if (fallen.has(x + ',' + y)) furn[y * W + x] = 62; }
+    for (const [x, y] of fence) { if (isFence.has(x + ',' + y)) putFurn(x, y, 1, 1, FURN.GARDEN_FENCE); else if (fallen.has(x + ',' + y)) furn[y * W + x] = FURN.FALLEN_FENCE; }
     // 小工具棚（4×4，整塊都在田裡）、稻草人、木箱
     const spots = [...mask].map(k => k.split(',').map(Number)).sort(() => Math.random() - .5);
     for (const [sx, sy] of spots) {
@@ -894,7 +977,7 @@ function genMap(mapId) {
       for (let y = sy; y < sy + 4; y++) for (let x = sx; x < sx + 4; x++) setZ(x, y, 2);
       break;
     }
-    for (let k = ri(1, 2); k > 0; k--) for (const [x, y] of spots) if (get(x, y) === T_G && !furn[y * W + x] && zone[y * W + x] === 9) { furn[y * W + x] = 48; spots.splice(spots.findIndex(s => s[0] === x && s[1] === y), 1); break; }   // 稻草人
+    for (let k = ri(1, 2); k > 0; k--) for (const [x, y] of spots) if (get(x, y) === T_G && !furn[y * W + x] && zone[y * W + x] === 9) { furn[y * W + x] = FURN.SCARECROW; spots.splice(spots.findIndex(s => s[0] === x && s[1] === y), 1); break; }   // 稻草人
     for (let k = rnd(3); k > 0; k--) { const [x, y] = spots[rnd(spots.length)]; if (get(x, y) === T_G && !furn[y * W + x]) addContainer('crate', x, y); }
     // 泥土小路：從籬笆的缺口往外，接到最近的馬路（車子壓出來的，第 170 項的輪胎痕畫在上面）
     for (const [gx, gy] of gapsAt) {
@@ -923,14 +1006,14 @@ function genMap(mapId) {
         const edge = x === bx || y === by || x === bx + bw - 1 || y === by + bh - 1;
         if (edge && Math.random() < .35) set(x, y, T_WALL);
       }
-      for (let k = rand2(2, 4); k > 0; k--) deco(bx + 1 + rnd(bw - 2), by + 1 + rnd(bh - 2), 46);   // 碎磚堆（走得過去）
+      for (let k = rand2(2, 4); k > 0; k--) deco(bx + 1 + rnd(bw - 2), by + 1 + rnd(bh - 2), FURN.RUBBLE);   // 碎磚堆（走得過去）
       if (Math.random() < .6) { const x = bx + 1 + rnd(bw - 2), y = by + 1 + rnd(bh - 2); if (get(x, y) === T_G) addContainer(Math.random() < .5 ? 'cabinet' : 'crate', x, y); }
       for (let i = 0; i < 2; i++) set(lx + ri(1, 10), ly + (Math.random() < .5 ? 1 : 8), T_TREE);
     } else {                                                 // 臨時營地：2～3 頂帳篷圍著營火
       const cx = lx + 4 + rnd(4), cy = ly + 4 + rnd(2);
-      deco(cx, cy, 50);                                       // 營火（熄掉的，走得過去）
+      deco(cx, cy, FURN.CAMPFIRE);                                       // 營火（熄掉的，走得過去）
       const spots = [[cx - 3, cy - 2], [cx + 1, cy - 3], [cx + 2, cy + 1], [cx - 3, cy + 2]].sort(() => Math.random() - .5).slice(0, rand2(2, 3));
-      for (const [tx, ty] of spots) if (areaIs(tx, ty, 2, 1, T_G) && !furn[ty * W + tx] && !furn[ty * W + tx + 1]) { furn[ty * W + tx] = 49; furn[ty * W + tx + 1] = 49; }   // 帳篷（2 格，走得過去）
+      for (const [tx, ty] of spots) if (areaIs(tx, ty, 2, 1, T_G) && !furn[ty * W + tx] && !furn[ty * W + tx + 1]) { furn[ty * W + tx] = FURN.TENT; furn[ty * W + tx + 1] = FURN.TENT; }   // 帳篷（2 格，走得過去）
       if (Math.random() < .6) addContainer('crate', cx + (Math.random() < .5 ? -1 : 1), cy + 1);
       for (let i = 0; i < 3; i++) set(lx + ri(1, 10), ly + (Math.random() < .5 ? 1 : 8), T_TREE);
     }
@@ -939,26 +1022,26 @@ function genMap(mapId) {
   // 民房：4 種格局隨機挑一種
   function furnishHouse(bx, by, bw, bh) {
     const ix = bx + 1, iy = by + 1, iw = bw - 2, ih = bh - 2;
-    const kitchen = () => { const kx = ix + iw - 2, ky = iy + ih - 1; if (furnIf(kx, ky, 2, 1, 5) && Math.random() > .6) contIf('fridge', kx - 1, ky); };
+    const kitchen = () => { const kx = ix + iw - 2, ky = iy + ih - 1; if (furnIf(kx, ky, 2, 1, FURN.SINK) && Math.random() > .6) contIf('fridge', kx - 1, ky); };
     let v = rnd(4);
     if (v === 1 && iw < 5) v = 0;
     if (v === 2 && ih < 4) v = 0;
-    if (v === 0) { furnIf(ix, iy, 2, 1, 4); kitchen(); }     // A：一房（床＋廚房）
+    if (v === 0) { furnIf(ix, iy, 2, 1, FURN.BED); kitchen(); }     // A：一房（床＋廚房）
     else if (v === 1) {                                       // B：兩房：內牆隔出臥室和客廳
       const wx = ix + (iw >> 1); innerWall(wx, iy, wx, iy + ih - 1);
       const dy = iy + (ih >> 1) - (ih >= 4 ? 1 : 0); innerDoor(wx, dy, wx, dy + (ih >= 4 ? 1 : 0));
-      furnIf(ix, iy, 2, 1, 4);                                // 臥室：床
-      furnIf(wx + 1, iy, 2, 1, 15); furnIf(ix + iw - 1, iy + ih - 1, 1, 1, 16);   // 客廳：沙發、小桌子
+      furnIf(ix, iy, 2, 1, FURN.BED);                                // 臥室：床
+      furnIf(wx + 1, iy, 2, 1, FURN.SOFA); furnIf(ix + iw - 1, iy + ih - 1, 1, 1, FURN.ROUND_TABLE);   // 客廳：沙發、小桌子
       if (Math.random() > .5) contIf('cabinet', ix, iy + ih - 1);
     } else if (v === 2) {                                     // C：長條形：上面是浴室，下面是客廳
       innerWall(ix, iy + 1, ix + iw - 1, iy + 1);
       const dx = ix + rnd(Math.max(1, iw - 1)); innerDoor(dx, iy + 1, Math.min(dx + 1, ix + iw - 1), iy + 1);
-      furnIf(ix, iy, 2, 1, 17);                               // 浴缸
+      furnIf(ix, iy, 2, 1, FURN.BATHTUB);                               // 浴缸
       if (Math.random() > .4) contIf('cabinet', ix + iw - 1, iy);   // 浴室櫃
-      furnIf(ix, iy + ih - 1, 2, 1, 15); furnIf(ix + iw - 1, iy + 2, 1, 1, 18);   // 沙發、書櫃
+      furnIf(ix, iy + ih - 1, 2, 1, FURN.SOFA); furnIf(ix + iw - 1, iy + 2, 1, 1, FURN.BOOKCASE);   // 沙發、書櫃
       if (Math.random() > .4) contIf('cabinet', ix + iw - 2, iy + 2);
     } else {                                                  // D：被翻亂的屋子：櫃子倒在地上、外牆破一個洞
-      furnIf(ix, iy, 2, 1, 4); kitchen();
+      furnIf(ix, iy, 2, 1, FURN.BED); kitchen();
       for (let k = 0; k < 2; k++) contIf('cabinet', ix + 1 + rnd(Math.max(1, iw - 2)), iy + 1 + rnd(Math.max(1, ih - 2)));   // 在房間中間 → 畫成倒下的
       const hx = bx + 1 + rnd(bw - 2); if (get(hx, by + bh - 1) === T_WALL) { set(hx, by + bh - 1, T_FLOOR); doors.add(hx + ',' + (by + bh - 1)); if (get(hx, by + bh) !== T_FLOOR) set(hx, by + bh, T_G); }   // 牆上的破洞
     }
@@ -1114,7 +1197,7 @@ function genMap(mapId) {
       const d = open[0];                                                     // 只剩這一條：路障排在對面那一邊
       for (let k = 0; k < RW; k++) {
         const [x, y] = d === 'N' ? [jx + k, jy + 2] : d === 'S' ? [jx + k, jy] : d === 'W' ? [jx + 2, jy + k] : [jx, jy + k];
-        if (get(x, y) === T_G && !furn[y * W + x]) furn[y * W + x] = 63;
+        if (get(x, y) === T_G && !furn[y * W + x]) furn[y * W + x] = FURN.ROADBLOCK;
       }
     }
     // 鎮暴警察：從超市、辦公室、公園裡隨機挑 2 個地方，各守 1 個軍用物資箱
@@ -1150,16 +1233,16 @@ function genMap(mapId) {
     // 外圍道路一定會被切斷 → 必須轉進城鎮、從缺口（檢查哨）通過。左右各挑一條路，兩條封鎖線把小鎮分成三區
     // 放一格拒馬／護欄（擋在上面的箱子拿掉，不然封鎖線會有洞）
     // 拒馬、護欄「一段一段」排：拒馬連續 5～9 格、護欄連續 3～5 格，輪流（不會一格一格交錯）
-    let runKind = Math.random() < .5 ? 12 : 13, runLeft = 0;
+    let runKind = Math.random() < .5 ? FURN.BARRICADE : FURN.JERSEY, runLeft = 0;
     const nextKind = () => {
-      if (runLeft <= 0) { runKind = runKind === 12 ? 13 : 12; runLeft = runKind === 12 ? ri(5, 9) : ri(3, 5); }
+      if (runLeft <= 0) { runKind = runKind === FURN.BARRICADE ? FURN.JERSEY : FURN.BARRICADE; runLeft = runKind === FURN.BARRICADE ? ri(5, 9) : ri(3, 5); }
       runLeft--; return runKind;
     };
     const barrier = (x, y, force) => {                       // force：指定種類（檢查哨的門柱＝護欄）
       if (get(x, y) !== T_G) return;
       if (noBarrier.some(([a, b, c, d]) => x >= a && x <= c && y >= b && y <= d)) return;   // 倉庫的貨場裡不放（鐵網本身就是一道牆）
       if (gapCore.has(x + ',' + y)) return;                    // 第 170 項：別條封鎖線的缺口裡不放
-      if (furn[y * W + x] === 60) return;                      // 第 173 項：檢查哨的照明燈留著
+      if (furn[y * W + x] === FURN.WORK_LIGHT) return;                      // 第 173 項：檢查哨的照明燈留著
       for (let i = containers.length - 1; i >= 0; i--) if (containers[i].tx === x && containers[i].ty === y) containers.splice(i, 1);
       set(x, y, T_FURN); furn[y * W + x] = force || nextKind();
     };
@@ -1202,7 +1285,7 @@ function genMap(mapId) {
           if (aa >= a0 - 1 && aa <= a0 + n && cc >= c0 && cc < c0 + RW) removeCarAt(x, y);
           if (aa >= a0 && aa < a0 + n && cc >= c0 && cc < c0 + RW) {             // 缺口本身：別條封鎖線的拒馬也不能擋在這裡
             gapCore.add(x + ',' + y);
-            if (get(x, y) === T_FURN && (furn[y * W + x] === 12 || furn[y * W + x] === 13)) { set(x, y, T_G); furn[y * W + x] = 0; }
+            if (get(x, y) === T_FURN && (furn[y * W + x] === FURN.BARRICADE || furn[y * W + x] === FURN.JERSEY)) { set(x, y, T_G); furn[y * W + x] = 0; }
           }
         }
         gapTracks.push({ V, c0, a0, n });
@@ -1212,8 +1295,8 @@ function genMap(mapId) {
         let lit = false, bags = 0;
         for (const [aa, cc] of spots) {
           const [x, y] = P(aa, cc); if (get(x, y) !== T_G || furn[y * W + x]) continue;
-          if (!lit) { furn[y * W + x] = 60; workLights.push({ x: x * TILE + 8, y: y * TILE + 8 }); lit = true; }
-          else if (bags < 2) { furn[y * W + x] = 61; bags++; }
+          if (!lit) { furn[y * W + x] = FURN.WORK_LIGHT; workLights.push({ x: x * TILE + 8, y: y * TILE + 8 }); lit = true; }
+          else if (bags < 2) { furn[y * W + x] = FURN.SANDBAGS; bags++; }
         }
       };
       const gapCenters = [];                                              // 這道線所有缺口的中心（沿著線的座標 a）
@@ -1309,7 +1392,7 @@ function genMap(mapId) {
         const [x, y] = P(a, c0);
         if (nearSpot(x, y)) continue;                                     // 出生點、撤離點旁邊不放（不然會把它們關起來）
         const pillar = [1, 2].some(k => gaps.has(a - k) || gaps.has(a + k));   // 缺口旁邊 2 格：護欄門柱
-        barrier(x, y, pillar ? 13 : 0);
+        barrier(x, y, pillar ? FURN.JERSEY : 0);
         if (get(x, y) !== T_FURN) continue;
         // 第 173 項：線本身會「指路」——紅白警示帶越靠近缺口越密；每隔約 8 格一個噴漆箭頭，指向最近的缺口（約 2 成褪色、被塗掉）
         const near = gapCenters.reduce((m, c) => Math.abs(c - a) < Math.abs(m - a) ? c : m, Infinity), d = Math.abs(near - a);
@@ -1429,23 +1512,23 @@ function genMap(mapId) {
         let id = 0;
         for (let b = s0; b <= s1;) {
           let len = Math.min(s1 - b + 1, ri(5, 6)); if (s1 - b + 1 - len < 3) len = s1 - b + 1;   // 剩下不到 3 格就併進這一個（不會出現 1 格的小貨櫃）
-          const k = (hz ? 64 : 66) + (id++ % 2);
+          const k = (hz ? FURN.CONTAINER_H : FURN.CONTAINER_V) + (id++ % 2);   // +0 或 +1：同方向的兩種貨櫃（CONTAINER_H2、CONTAINER_V2）輪流
           for (let j = b; j < b + len; j++) for (const d of [0, 1]) solidAt(...P(j, d), k);
           b += len;
         }
-        for (const [b0, dir] of [[s0 - 1, -1], [s1 + 1, 1]]) for (let j = 0, n = ri(1, 3); j < n; j++) solidAt(...P(b0 + dir * j, 0), 13);   // 兩旁的水泥護欄
+        for (const [b0, dir] of [[s0 - 1, -1], [s1 + 1, 1]]) for (let j = 0, n = ri(1, 3); j < n; j++) solidAt(...P(b0 + dir * j, 0), FURN.JERSEY);   // 兩旁的水泥護欄
         // ② 沙包牆：路中間那幾格；一半是 ㄇ 字形（兩端往貨櫃那邊折一格）
         const wd = ri(4, 5);
-        for (let b = a; b <= a1; b++) solidAt(...P(b, wd), 68);
-        if (Math.random() < .5) { solidAt(...P(a, wd - 1), 68); solidAt(...P(a1, wd - 1), 68); }
+        for (let b = a; b <= a1; b++) solidAt(...P(b, wd), FURN.SANDBAG_WALL);
+        if (Math.random() < .5) { solidAt(...P(a, wd - 1), FURN.SANDBAG_WALL); solidAt(...P(a1, wd - 1), FURN.SANDBAG_WALL); }
         if (Math.random() < .3) { const [mx, my] = P(ac, wd - 2); if (freeT(mx, my)) addContainer('milcrate', mx, my); }
         // ③ 照明燈、裝飾
-        for (const b of [s0 + 1, s1 - 1, a - 1, a1 + 1].sort(() => Math.random() - .5)) { const [x, y] = P(b, wd + 1); if (decoAt(x, y, 60)) { workLights.push({ x: x * TILE + 8, y: y * TILE + 8 }); break; } }
+        for (const b of [s0 + 1, s1 - 1, a - 1, a1 + 1].sort(() => Math.random() - .5)) { const [x, y] = P(b, wd + 1); if (decoAt(x, y, FURN.WORK_LIGHT)) { workLights.push({ x: x * TILE + 8, y: y * TILE + 8 }); break; } }
         const rndSpot = (d0, d1) => P(ri(s0, s1), ri(d0, d1));
-        for (let n = ri(2, 3), t = 0; n > 0 && t < 20; t++) if (decoAt(...rndSpot(wd + 1, wd + 4), 61)) n--;   // 沙包
-        for (let t = 0; t < 20; t++) if (decoAt(...P(Math.random() < .5 ? s0 : s1, ri(wd, wd + 3)), 69)) break;   // 警告牌（路邊）
-        for (let n = ri(1, 2), t = 0; n > 0 && t < 20; t++) if (decoAt(...P(ri(a, a1), ri(wd + 2, wd + 6)), 70)) n--;   // 倒下的交通錐
-        for (let n = ri(2, 3), t = 0; n > 0 && t < 20; t++) if (decoAt(...P(ri(a - 1, a1 + 1), wd + 1), 71)) n--;   // 彈殼
+        for (let n = ri(2, 3), t = 0; n > 0 && t < 20; t++) if (decoAt(...rndSpot(wd + 1, wd + 4), FURN.SANDBAGS)) n--;   // 沙包
+        for (let t = 0; t < 20; t++) if (decoAt(...P(Math.random() < .5 ? s0 : s1, ri(wd, wd + 3)), FURN.WARNING_SIGN)) break;   // 警告牌（路邊）
+        for (let n = ri(1, 2), t = 0; n > 0 && t < 20; t++) if (decoAt(...P(ri(a, a1), ri(wd + 2, wd + 6)), FURN.FALLEN_CONE)) n--;   // 倒下的交通錐
+        for (let n = ri(2, 3), t = 0; n > 0 && t < 20; t++) if (decoAt(...P(ri(a - 1, a1 + 1), wd + 1), FURN.SHELL_CASINGS)) n--;   // 彈殼
         // ④ 迴轉的輪胎痕：記下路中間、檢查站前面的位置
         const [ux, uy] = P(ac, wd + 4), [ix, iy] = side === 'n' ? [0, 1] : side === 's' ? [0, -1] : side === 'w' ? [1, 0] : [-1, 0];
         uturns.push({ x: ux * TILE + 8, y: uy * TILE + 8, ix, iy, r: (a1 - a + 1) * TILE / 2 - 4 });
@@ -1499,8 +1582,8 @@ function genMap(mapId) {
   //   車子本來就擋路 → 可以直接當作線的一部分（不用換成拒馬）；樹不行（會被砍掉）
   // 缺口開在「有路跨過它」的地方（線橫切馬路的那 3 格），偶爾在空地上也開一個；其他規則（照明燈、沙包、門柱、警示帶、噴漆箭頭）和舊的一樣
   if (theme === 'town' && ORGANIC) {
-    let runKind = Math.random() < .5 ? 12 : 13, runLeft = 0;
-    const nextKind = () => { if (runLeft <= 0) { runKind = runKind === 12 ? 13 : 12; runLeft = runKind === 12 ? ri(5, 9) : ri(3, 5); } runLeft--; return runKind; };
+    let runKind = Math.random() < .5 ? FURN.BARRICADE : FURN.JERSEY, runLeft = 0;
+    const nextKind = () => { if (runLeft <= 0) { runKind = runKind === FURN.BARRICADE ? FURN.JERSEY : FURN.BARRICADE; runLeft = runKind === FURN.BARRICADE ? ri(5, 9) : ri(3, 5); } runLeft--; return runKind; };
     const removeCarAt = (x, y) => { const i = cars.findIndex(c => c.y === y && (c.x === x || c.x + 1 === x)); if (i >= 0) { set(cars[i].x, y, T_G); set(cars[i].x + 1, y, T_G); cars.splice(i, 1); } };
     const lampAt = new Set(lamps.map(l => Math.floor(l.x / TILE) + ',' + Math.floor(l.y / TILE)));
     const inBox = (x, y, list) => list.some(([a, b, c, d]) => x >= a - 1 && x <= c + 1 && y >= b - 1 && y <= d + 1);
@@ -1640,8 +1723,8 @@ function genMap(mapId) {
         let lit = false, bags = 0;
         for (const [x, y] of spots) {
           if (get(x, y) !== T_G || furn[y * W + x] || lampAt.has(x + ',' + y)) continue;
-          if (!lit) { furn[y * W + x] = 60; workLights.push({ x: x * TILE + 8, y: y * TILE + 8 }); lit = true; }
-          else if (bags < 2) { furn[y * W + x] = 61; bags++; }
+          if (!lit) { furn[y * W + x] = FURN.WORK_LIGHT; workLights.push({ x: x * TILE + 8, y: y * TILE + 8 }); lit = true; }
+          else if (bags < 2) { furn[y * W + x] = FURN.SANDBAGS; bags++; }
         }
         if (Math.random() < .6) {                                  // 檢查哨旁的車（停在線的一側、不擋缺口）
           const [ox, oy] = side[rnd(2)], [px, py] = path[Math.min(path.length - 1, g + 3)], cx = px + ox * 2, cy = py + oy * 2;
@@ -1658,7 +1741,7 @@ function genMap(mapId) {
         if (v === T_BUSH) set(x, y, T_G);
         for (let k = containers.length - 1; k >= 0; k--) if (containers[k].tx === x && containers[k].ty === y) containers.splice(k, 1);
         const pillar = [1, 2].some(k => gapIdx.has(i - k) || gapIdx.has(i + k));   // 缺口旁邊 2 格：護欄門柱
-        set(x, y, T_FURN); furn[y * W + x] = pillar ? 13 : nextKind();
+        set(x, y, T_FURN); furn[y * W + x] = pillar ? FURN.JERSEY : nextKind();
         // 警示帶越靠近缺口越密；每隔約 8 格一個噴漆箭頭，指向最近的缺口
         const ng = gaps.reduce((m, g) => Math.abs(g - i) < Math.abs(m - i) ? g : m, Infinity), d = Math.abs(ng - i);
         tapeLv[y * W + x] = d <= 5 ? 3 : d <= 11 ? 2 : d <= 20 ? 1 : 0;
@@ -1745,7 +1828,7 @@ function genMap(mapId) {
   }
   const [hx0, hy0] = spots[si], hatchUp = hy0 > H / 2;
   const hatch = { tx: hx0 - 1, ty: hatchUp ? hy0 + 1 : hy0 - 2, w: 3, h: 2, up: hatchUp };
-  for (let y = hatch.ty; y < hatch.ty + 2; y++) for (let x = hatch.tx; x < hatch.tx + 3; x++) { set(x, y, T_FURN); furn[y * W + x] = 11; }
+  for (let y = hatch.ty; y < hatch.ty + 2; y++) for (let x = hatch.tx; x < hatch.tx + 3; x++) { set(x, y, T_FURN); furn[y * W + x] = FURN.HATCH; }
   for (let i = containers.length - 1; i >= 0; i--) if (get(containers[i].tx, containers[i].ty) === T_FURN && furn[containers[i].ty * W + containers[i].tx] === 11) containers.splice(i, 1);
   // 廢棄小鎮：可以從原路返回 → 地下室出口前面也是一個撤離點（門不會關）
   if (theme === 'town') extracts.push({ x: spawn.x, y: spawn.y, tx: sTile[0], ty: sTile[1], name: '地下室出口', found: true, hatch: true });
@@ -1867,25 +1950,25 @@ function genMap(mapId) {
       up.t[U(x, y)] = !edge ? T_FLOOR : !corner && (along % 4 === 1 || along % 4 === 2) ? T_WIN : T_WALL;   // 外牆：窗戶兩格並排（牆、窗、窗、牆…）
     }
     for (let x = c0; x <= c0 + 4; x++) {                     // 平台：兩層都是樓梯
-      set(x, r0, T_STAIR); furn[r0 * W + x] = 31;
-      up.t[U(x, r0)] = T_STAIR; up.furn[U(x, r0)] = 31;
+      set(x, r0, T_STAIR); furn[r0 * W + x] = FURN.STAIR_LANDING;
+      up.t[U(x, r0)] = T_STAIR; up.furn[U(x, r0)] = FURN.STAIR_LANDING;
     }
     for (let y = r0 + 1; y <= r0 + 3; y++) {
       for (const x of [c0, c0 + 1]) {                        // 第一段：一樓走得上去；二樓是實心的牆＋天花板（不會看起來像洞、踩空）
-        set(x, y, T_STAIR); furn[y * W + x] = 32;
-        up.t[U(x, y)] = T_WALL; up.furn[U(x, y)] = 36;
+        set(x, y, T_STAIR); furn[y * W + x] = FURN.STAIR_UP;
+        up.t[U(x, y)] = T_WALL; up.furn[U(x, y)] = FURN.STAIR_WALL_1;
       }
       set(c0 + 2, y, T_WALL); up.t[U(c0 + 2, y)] = T_WALL;   // 中間的隔牆（兩層都是牆：擋子彈、擋視線）
       for (const x of [c0 + 3, c0 + 4]) {                    // 第二段：一樓是牆（粉刷的室內牆，擋視線）；二樓走得下來
-        set(x, y, T_WALL); furn[y * W + x] = 37;
-        up.t[U(x, y)] = T_STAIR; up.furn[U(x, y)] = 33;
+        set(x, y, T_WALL); furn[y * W + x] = FURN.STAIR_WALL_2;
+        up.t[U(x, y)] = T_STAIR; up.furn[U(x, y)] = FURN.STAIR_DOWN;
       }
     }
     const inWell = (x, y) => x >= c0 - 1 && x <= c0 + 5 && y >= r0 - 1 && y <= r0 + 5;
     const free = (x, y) => up.t[U(x, y)] === T_FLOOR && !inWell(x, y) && !up.containers.some(c => c.tx === x && c.ty === y);
     const rndFree = () => { for (let k = 0; k < 60; k++) { const x = b.x + 1 + rnd(b.w - 2), y = b.y + 1 + rnd(b.h - 2); if (free(x, y)) return [x, y]; } return null; };
     // 家具：辦公室＝辦公桌；超市二樓（倉庫）＝貨架；民房二樓＝床
-    const fk = b.type === 'office' ? 3 : b.type === 'market' ? 1 : b.type === 'police' ? 52 : 4;   // 警察局 2F 宿舍：上下鋪（第 157 項）
+    const fk = b.type === 'office' ? FURN.DESK : b.type === 'market' ? FURN.SHELF : b.type === 'police' ? FURN.BUNK : FURN.BED;   // 警察局 2F 宿舍：上下鋪（第 157 項）
     for (let k = 0; k < (b.type === 'house' ? 1 : b.type === 'office' || b.type === 'police' ? 6 : 4); k++) {   // 辦公室變兩倍大（第 159 項）：辦公桌也變兩倍
       const p = rndFree(); if (!p || !free(p[0] + 1, p[1])) continue;
       for (const dx of [0, 1]) { up.t[U(p[0] + dx, p[1])] = T_FURN; up.furn[U(p[0] + dx, p[1])] = fk; }
@@ -1912,11 +1995,11 @@ function genMap(mapId) {
     const grd = (type, x, y) => bs.up.guards.push({ type, x: x * TILE + 8, y: y * TILE + 8 });
     const light = (x, y, p = .5) => { const r = Math.random(); bs.lights.push({ x: x * TILE + 8, y: y * TILE + 8, mode: r < p ? 'on' : r < p + .25 ? 'flicker' : 'off', seed: Math.random() * 100 }); };
     // 樓梯間：一樓那邊
-    for (let x = c0; x <= c0 + 4; x++) { set(x, r0, T_STAIR); furn[r0 * W + x] = 31; S(x, r0, T_STAIR, 31); }
+    for (let x = c0; x <= c0 + 4; x++) { set(x, r0, T_STAIR); furn[r0 * W + x] = FURN.STAIR_LANDING; S(x, r0, T_STAIR, FURN.STAIR_LANDING); }
     for (let y = r0 + 1; y <= r0 + 3; y++) {
-      for (const x of [c0, c0 + 1]) { set(x, y, T_STAIR); furn[y * W + x] = 38; S(x, y, T_WALL, 36); }   // 一樓：往下走的第一段；地下室：室內牆（第 167 項）
+      for (const x of [c0, c0 + 1]) { set(x, y, T_STAIR); furn[y * W + x] = FURN.STAIR_TO_B1; S(x, y, T_WALL, FURN.STAIR_WALL_1); }   // 一樓：往下走的第一段；地下室：室內牆（第 167 項）
       set(c0 + 2, y, T_WALL); furn[y * W + c0 + 2] = 0;
-      for (const x of [c0 + 3, c0 + 4]) { set(x, y, T_WALL); furn[y * W + x] = 39; S(x, y, T_STAIR, 33); }   // 一樓：往下看的樓梯井；地下室：走得下來
+      for (const x of [c0 + 3, c0 + 4]) { set(x, y, T_WALL); furn[y * W + x] = FURN.STAIR_B1_WALL; S(x, y, T_STAIR, FURN.STAIR_DOWN); }   // 一樓：往下看的樓梯井；地下室：走得下來
     }
     const ix = b.x + 1, iy = b.y + 1, iw = bw - 2, ih = bh - 2;
     const barsRow = Math.max(iy + 6, iy + ih - 3);
@@ -1927,23 +2010,23 @@ function genMap(mapId) {
     const room = (x0, x1, doorX) => { for (let y = iy; y <= iy + 3; y++) for (let x = x0; x <= x1; x++) S(x, y, T_FLOOR); S(doorX, iy + 4, T_FLOOR); light((x0 + x1) >> 1, iy + 1, .4); };
     const lx1 = c0 - 2;
     if (lx1 - ix >= 8) {
-      room(ix, ix + 4, ix + 2); S(ix + 1, iy + 1, T_FURN, 14); S(ix + 2, iy + 1, T_FURN, 14); S(ix + 1, iy + 2, T_FURN, 59); S(ix + 2, iy, T_FURN, 59);   // 偵訊室：桌子、兩張椅子
+      room(ix, ix + 4, ix + 2); S(ix + 1, iy + 1, T_FURN, FURN.LONG_TABLE); S(ix + 2, iy + 1, T_FURN, FURN.LONG_TABLE); S(ix + 1, iy + 2, T_FURN, FURN.CHAIR); S(ix + 2, iy, T_FURN, FURN.CHAIR);   // 偵訊室：桌子、兩張椅子
       cont('filing', ix + 4, iy);
-      room(ix + 6, lx1, ix + 7); S(ix + 7, iy, T_FURN, 3); S(ix + 8, iy, T_FURN, 3); cont('desk', ix + 7 + rnd(2), iy + 1);   // 值班室
-    } else if (lx1 - ix >= 2) { room(ix, lx1, ix + 1); S(ix + 1, iy + 1, T_FURN, 14); cont('filing', lx1, iy); }
+      room(ix + 6, lx1, ix + 7); S(ix + 7, iy, T_FURN, FURN.DESK); S(ix + 8, iy, T_FURN, FURN.DESK); cont('desk', ix + 7 + rnd(2), iy + 1);   // 值班室
+    } else if (lx1 - ix >= 2) { room(ix, lx1, ix + 1); S(ix + 1, iy + 1, T_FURN, FURN.LONG_TABLE); cont('filing', lx1, iy); }
     const rx0 = c0 + 6;
     if (ix + iw - 1 - rx0 >= 2) {                                                // 儲藏室：鐵架子＋證物箱
       room(rx0, ix + iw - 1, rx0 + 1);
-      for (let x = rx0; x <= ix + iw - 1; x++) if (x !== rx0 + 1) S(x, iy, T_FURN, 1);
+      for (let x = rx0; x <= ix + iw - 1; x++) if (x !== rx0 + 1) S(x, iy, T_FURN, FURN.SHELF);
       for (let k = ri(2, 3); k > 0; k--) { const x = rx0 + rnd(ix + iw - rx0), y = iy + 1 + rnd(2); if (bs.up.t[U(x, y)] === T_FLOOR && !bs.up.containers.some(c => c.tx === x && c.ty === y)) cont('evidence', x, y); }
     }
     // 南邊：一排拘留室（每間 3 格寬，中間用牆隔開）；鐵欄杆那一排的中間是牢門
     for (let cx = ix; cx + 2 <= ix + iw - 1; cx += 4) {
       for (let y = barsRow + 1; y <= iy + ih - 1; y++) for (let x = cx; x <= cx + 2; x++) S(x, y, T_FLOOR);
-      for (let x = cx; x <= cx + 2; x++) S(x, barsRow, T_WIN, 54);              // 鐵欄杆（擋人，不擋視線、不擋子彈）
+      for (let x = cx; x <= cx + 2; x++) S(x, barsRow, T_WIN, FURN.CELL_BARS);              // 鐵欄杆（擋人，不擋視線、不擋子彈）
       const locked = Math.random() < .25;
-      S(cx + 1, barsRow, locked ? T_WIN : T_FLOOR, locked ? 56 : 55);          // 牢門：鎖住（要撬開）／開著
-      S(cx, iy + ih - 1, T_FURN, 57);                                          // 床板
+      S(cx + 1, barsRow, locked ? T_WIN : T_FLOOR, locked ? FURN.CELL_DOOR_LOCKED : FURN.CELL_DOOR_OPEN);          // 牢門：鎖住（要撬開）／開著
+      S(cx, iy + ih - 1, T_FURN, FURN.CELL_BED);                                          // 床板
       if (Math.random() < (locked ? .7 : .3)) cont(Math.random() < .5 ? 'evidence' : 'locker', cx + 2, iy + ih - 1);
       if (locked && Math.random() < .6) grd('spitlow', cx + 1, barsRow + 1);    // 被關在裡面的小吐彈凝膠（會隔著欄杆吐彈）
     }
@@ -2021,7 +2104,7 @@ function genMap(mapId) {
   for (const b of [...buildings.filter(b => b.up), ...basements]) {        // 地下室（第 157 項）也一樣檢查；鎖住的牢門（56）可以撬開，算走得過去
     const up = b.up, U = (x, y) => (y - b.y) * b.w + x - b.x, s2 = new Uint8Array(b.w * b.h), q = [];
     for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) if (up.t[U(x, y)] === T_STAIR) { s2[U(x, y)] = 1; q.push([x, y]); }
-    while (q.length) { const [x, y] = q.pop(); for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + a, ny = y + c; if (!inB(b, nx, ny) || s2[U(nx, ny)] || (solidMove(up.t[U(nx, ny)]) && up.furn[U(nx, ny)] !== 56)) continue; s2[U(nx, ny)] = 1; q.push([nx, ny]); } }
+    while (q.length) { const [x, y] = q.pop(); for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + a, ny = y + c; if (!inB(b, nx, ny) || s2[U(nx, ny)] || (solidMove(up.t[U(nx, ny)]) && up.furn[U(nx, ny)] !== FURN.CELL_DOOR_LOCKED)) continue; s2[U(nx, ny)] = 1; q.push([nx, ny]); } }
     const { c0, r0 } = up.well;
     for (const c of up.containers) {
       if (s2[U(c.tx, c.ty)]) continue;
@@ -2041,8 +2124,7 @@ function genMap(mapId) {
 function rollLoot(kind) {
   const out = [], tbl = LOOT[kind];
   if (!tbl) return out;
-  const n = kind === 'safe' ? ri(2, 4) : kind === 'milcrate' ? ri(3, 5) : kind === 'shelf' ? ri(1, 3) : kind === 'cargo' ? ri(2, 4)
-          : kind === 'gunlocker' ? ri(1, 3) : kind === 'evidence' ? ri(1, 3) : kind === 'locker' ? ri(1, 2) : ri(0, 3);
+  const cnt = LOOT_COUNT[kind] || LOOT_COUNT.default, n = ri(cnt[0], cnt[1]);   // 第 3 步：件數改讀 02_data.js 的 LOOT_COUNT
   for (let i = 0; i < n; i++) {
     const e = pickWeighted(tbl);
     const it = makeItem(e[0], e[2] ? ri(e[2][0], e[2][1]) : 1);

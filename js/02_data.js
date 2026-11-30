@@ -208,6 +208,26 @@ const ENEMY = {
   riot:   { name: '晶盾獸',     hp: 100, armor: 120, speed: 32, r: 7, body: '#3aa86a', view: 170, react: 0.4,
             flame: { range: 70, half: 20 * Math.PI / 180, dps: 12, spray: 1.5, rest: 1.2 } },
 };
+// 擊殺獎勵（第 3 步從 killEnemy 搬過來，數字沒改）
+//   xp：經驗值
+//   drops：殘骸裡的東西，依序判斷每一筆：
+//     p 機率（沒寫＝一定掉）、id 物品、pick 從清單抽一種 [[物品, 權重], ...]、
+//     n 數量範圍 [最少, 最多]（沒寫＝1 個）、times 抽幾次 [最少, 最多]（沒寫＝1 次）
+//   coin：吞下去的金幣 [機率, 最少, 最多]（大隻的比較多）
+//   怪物不會掉槍。新增敵人時，在這裡加一筆同名的資料。
+const ENEMY_REWARDS = {
+  raider:  { xp: 25, coin: [.5, 3, 10],                     // 吐彈凝膠
+             drops: [{ id: 'shard', n: [1, 2] }, { p: .4, id: 'ammo_p', n: [6, 20] }, { p: .35, pick: [['can', 1], ['bandage', 1]] }, { p: .12, id: 'watch' }] },
+  spitlow: { xp: 15, coin: [.3, 2, 6],                      // 小吐彈凝膠：掉得比較少、比較便宜
+             drops: [{ p: .7, id: 'shard' }, { p: .25, id: 'ammo_p', n: [4, 10] }, { p: .15, id: 'can' }] },
+  dog:     { xp: 15, coin: [.2, 3, 6],                      // 跳跳凝膠：40% 留下一顆碎片
+             drops: [{ p: .4, id: 'shard' }] },
+  heavy:   { xp: 80, coin: [.7, 5, 15],                     // 巨型晶殼獸（20% 掉背包：中 7 成、大 3 成）
+             drops: [{ id: 'shard', n: [3, 5] }, { p: .4, id: 'ammo_r', n: [10, 25] }, { p: .5, id: 'medkit' }, { p: .3, id: 'drive' },
+                     { p: .35, id: 'grenade', n: [1, 2] }, { p: .2, pick: [['bp_m', 7], ['bp_l', 3]] }] },
+  riot:    { xp: 70, coin: [.8, 8, 15],                     // 晶盾獸：一定掉 1～2 件高價戰利品，20% 掉中背包
+             drops: [{ id: 'shard', n: [2, 3] }, { times: [1, 2], pick: [['watch', 45], ['drive', 35], ['gold', 20]] }, { p: .2, id: 'bp_m' }, { p: .3, id: 'medkit' }] },
+};
 // 盾牌擋得到的範圍：鎮暴警察面向的前方 120 度（左右各 60 度）
 const SHIELD_HALF = 60 * Math.PI / 180;
 // 腐蝕（晶盾獸的黏液；程式裡沿用 burn 這個名字）：每秒扣 4 點、持續 4 秒；再被噴到就重新計時（不疊加）
@@ -242,6 +262,9 @@ const LOOT = {
 // 金幣：加進各種容器的掉落表 [權重, 數量範圍]。一般箱子、櫃子 5～30 枚；收銀台、保險箱、軍用物資箱 30～120 枚
 for (const [k, w, a, b] of [['crate', 15, 5, 30], ['cabinet', 15, 5, 30], ['desk', 12, 5, 30], ['filing', 8, 5, 30], ['shelf', 6, 5, 20],
                             ['fridge', 4, 5, 15], ['register', 40, 30, 120], ['safe', 30, 30, 120], ['milcrate', 15, 30, 120], ['toolbox', 8, 5, 20], ['wcrate', 12, 5, 30], ['evidence', 14, 10, 50], ['locker', 12, 5, 30]]) LOOT[k].push(['coin', w, [a, b]]);
+// 每種容器抽幾次掉落表 [最少, 最多]（第 3 步從 rollLoot 搬過來，數字沒改）；沒列出的容器用 default
+// （同一種東西抽到兩次會疊在一起，所以實際格數可能比較少）
+const LOOT_COUNT = { default: [0, 3], safe: [2, 4], milcrate: [3, 5], shelf: [1, 3], cargo: [2, 4], gunlocker: [1, 3], evidence: [1, 3], locker: [1, 2] };
 const CONTAINER_NAME = { crate: '木箱', cabinet: '櫃子', safe: '保險箱', body: '屍體', pile: '地上的物品', supply: '補給箱',
   shelf: '貨架上的箱子', register: '收銀台', desk: '辦公桌', filing: '檔案櫃', fridge: '冰箱', milcrate: '軍用物資箱', cargo: '貨車貨櫃',
   toolbox: '工具箱', wcrate: '倉庫木箱', gunlocker: '槍械櫃', evidence: '證物箱', locker: '個人置物櫃' };

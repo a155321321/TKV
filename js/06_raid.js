@@ -474,7 +474,8 @@ function damageEnemy(e, d, b) {
 function killEnemy(e) {
   e.alive = false; R.kills++; save.kills++;
   beep(150, .15, .1, 'sawtooth');
-  addXP({ raider: 25, spitlow: 15, dog: 15, heavy: 80, riot: 70 }[e.type], e.x, e.y);
+  const RW = ENEMY_REWARDS[e.type] || {};                    // 第 3 步：經驗值、掉落、金幣改成讀 02_data.js 的 ENEMY_REWARDS
+  addXP(RW.xp, e.x, e.y);
   // 擊殺型任務的進度
   const tk = curTask();
   if (tk && tk.type === 'killExtract' && save.task.prog < tk.n) {
@@ -485,30 +486,15 @@ function killEnemy(e) {
   }
   // 怪物碎掉後留下一攤黏液／晶體殘骸，可以搜：晶核碎片＋被牠吞下去的東西（怪物不會掉槍）
   const items = [];
-  if (e.type === 'raider') {                // 吐彈凝膠
-    addItem(items, makeItem('shard', ri(1, 2)));
-    if (Math.random() < .4) addItem(items, makeItem('ammo_p', ri(6, 20)));
-    if (Math.random() < .35) addItem(items, makeItem(Math.random() < .5 ? 'can' : 'bandage'));
-    if (Math.random() < .12) addItem(items, makeItem('watch'));
-  } else if (e.type === 'spitlow') {        // 小吐彈凝膠：掉得比較少、比較便宜
-    if (Math.random() < .7) addItem(items, makeItem('shard'));
-    if (Math.random() < .25) addItem(items, makeItem('ammo_p', ri(4, 10)));
-    if (Math.random() < .15) addItem(items, makeItem('can'));
-  } else if (e.type === 'heavy') {          // 巨型晶殼獸
-    addItem(items, makeItem('shard', ri(3, 5)));
-    if (Math.random() < .4) addItem(items, makeItem('ammo_r', ri(10, 25)));
-    if (Math.random() < .5) addItem(items, makeItem('medkit'));
-    if (Math.random() < .3) addItem(items, makeItem('drive'));
-    if (Math.random() < .35) addItem(items, makeItem('grenade', ri(1, 2)));
-    if (Math.random() < .2) addItem(items, makeItem(Math.random() < .7 ? 'bp_m' : 'bp_l'));
-  } else if (e.type === 'riot') {           // 晶盾獸：一定掉 1～2 件高價戰利品，20% 掉中背包
-    addItem(items, makeItem('shard', ri(2, 3)));
-    for (let k = ri(1, 2); k > 0; k--) addItem(items, makeItem(pickWeighted([['watch', 45], ['drive', 35], ['gold', 20]])[0]));
-    if (Math.random() < .2) addItem(items, makeItem('bp_m'));
-    if (Math.random() < .3) addItem(items, makeItem('medkit'));
-  } else if (Math.random() < .4) addItem(items, makeItem('shard'));   // 跳跳凝膠：40% 留下一顆碎片
+  for (const d of RW.drops || []) {                         // 依序判斷每一筆掉落
+    if (d.p !== undefined && !(Math.random() < d.p)) continue;
+    for (let k = d.times ? ri(d.times[0], d.times[1]) : 1; k > 0; k--) {
+      const id = d.pick ? pickWeighted(d.pick)[0] : d.id;
+      addItem(items, makeItem(id, d.n ? ri(d.n[0], d.n[1]) : 1));
+    }
+  }
   // 怪物吞下去的金幣：大隻的比較多
-  const coins = { dog: [.2, 3, 6], spitlow: [.3, 2, 6], raider: [.5, 3, 10], heavy: [.7, 5, 15], riot: [.8, 8, 15] }[e.type];
+  const coins = RW.coin;
   if (coins && Math.random() < coins[0]) addItem(items, makeItem('coin', ri(coins[1], coins[2])));
   for (let k = 0; k < 10; k++) R.particles.push({ x: e.x, y: e.y - 3, vx: rr(-70, 70), vy: rr(-70, 40), life: rr(.2, .45), col: k % 3 ? e.T.body : '#e8fcff', s: 2 });   // 碎掉的噴濺
   if (items.length) (e.fl ? e.fl.up.containers : M.containers).push({ kind: 'body', name: `${e.T.name}的殘骸`, x: e.x, y: e.y + 2, items, found: 0, revealT: 0, opened: false, col: e.T.body, big: e.type === 'heavy' });
@@ -682,7 +668,7 @@ function enemyShoot(e) {
 // 子彈會不會被擋住：會擋路的東西大多也擋子彈；拒馬（鐵絲網架子）和「矮家具」子彈穿得過去
 // 矮家具：收銀台 2、辦公桌 3、床 4、流理台 5、噴水池 6、長椅 7、拒馬 12、會議長桌 14、沙發 15、小桌子 16、浴缸 17
 // （貨架、書櫃、加油機、溜滑梯、建材堆、水泥護欄比較高，還是會擋）
-const LOW_FURN = new Set([2, 3, 4, 5, 6, 7, 12, 14, 15, 16, 17, 19, 21, 22, 40, 43, 44, 46, 47, 48, 49, 50, 53]);   // 53：菜園的矮木籬笆（第 169 項）   // 46 碎磚堆、47 警察局鐵欄杆、48 稻草人、49 帳篷、50 營火   // 19：花圃、21：圓形噴水池、22：池塘；40 鐵網（子彈穿過網眼）、43 棧板、44 工作台（第 158 項）
+const LOW_FURN = new Set([FURN.REGISTER, FURN.DESK, FURN.BED, FURN.SINK, FURN.FOUNTAIN_OLD, FURN.BENCH, FURN.BARRICADE, FURN.LONG_TABLE, FURN.SOFA, FURN.ROUND_TABLE, FURN.BATHTUB, FURN.PLANTER, FURN.FOUNTAIN, FURN.POND, FURN.FENCE, FURN.PALLET, FURN.WORKBENCH, FURN.RUBBLE, FURN.POLICE_FENCE, FURN.SCARECROW, FURN.TENT, FURN.CAMPFIRE, FURN.GARDEN_FENCE]);   // 53：菜園的矮木籬笆（第 169 項）   // 46 碎磚堆、47 警察局鐵欄杆、48 稻草人、49 帳篷、50 營火   // 19：花圃、21：圓形噴水池、22：池塘；40 鐵網（子彈穿過網眼）、43 棧板、44 工作台（第 158 項）
 function blocksShot(x, y) {
   const v = tileAt(x, y);
   if (!solidMove(v) || v === T_WIN || v === T_AIR) return false;   // 窗戶、外面的半空中：子彈穿得過去

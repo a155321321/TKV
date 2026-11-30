@@ -68,9 +68,9 @@ function drawHatchDoors() {
 //                       34 樓梯底部（一樓，第二段的下面：暗暗的斜面）、35 樓梯井的欄杆（二樓，看得到下面一層）
 function drawStairTile(g, X, Y, kind, row = 0) {
   const R_ = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
-  if (kind === 31) { R_(X, Y, TILE, TILE, '#6e6a5e'); R_(X, Y, TILE, 1, '#8a8678'); R_(X, Y + 15, TILE, 1, '#4a463e'); return; }   // 平台：一半的高度（中等亮度）
-  if (kind === 34) { R_(X, Y, TILE, TILE, '#2a2622'); for (let k = 0; k < 4; k++) R_(X, Y + k * 4, TILE, 1, '#3a3530'); return; }
-  if (kind === 38) {                                                   // 第 157 項：往地下室走的樓梯（一樓這段）：越往北（越深）越暗
+  if (kind === FURN.STAIR_LANDING) { R_(X, Y, TILE, TILE, '#6e6a5e'); R_(X, Y, TILE, 1, '#8a8678'); R_(X, Y + 15, TILE, 1, '#4a463e'); return; }   // 平台：一半的高度（中等亮度）
+  if (kind === FURN.STAIR_BOTTOM) { R_(X, Y, TILE, TILE, '#2a2622'); for (let k = 0; k < 4; k++) R_(X, Y + k * 4, TILE, 1, '#3a3530'); return; }
+  if (kind === FURN.STAIR_TO_B1) {                                                   // 第 157 項：往地下室走的樓梯（一樓這段）：越往北（越深）越暗
     R_(X, Y, TILE, TILE, '#141210');
     for (let k = 0; k < 4; k++) {
       const s = row * 4 + k, l = Math.round(120 - (12 - s) * 7);         // s：從上數第幾階（上面＝最深＝最暗）
@@ -79,7 +79,7 @@ function drawStairTile(g, X, Y, kind, row = 0) {
     }
     return;
   }
-  if (kind === 35) {
+  if (kind === FURN.STAIR_RAIL) {
     R_(X, Y, TILE, TILE, '#16140f');                                  // 往下看：一樓的樓梯（暗暗的）
     for (let k = 0; k < 4; k++) R_(X + 1, Y + 1 + k * 4, 14, 2, '#2e2a24');
     R_(X, Y, TILE, 2, '#8a7a5a'); R_(X, Y, 2, TILE, '#8a7a5a');      // 欄杆
@@ -91,7 +91,7 @@ function drawStairTile(g, X, Y, kind, row = 0) {
   //   第二段（33，平台 → 二樓，往上＝往南走）：靠近平台的中等，最下面那格（接二樓地板）最亮
   R_(X, Y, TILE, TILE, '#1e1b17');
   for (let k = 0; k < 4; k++) {
-    const s = kind === 32 ? (2 - row) * 4 + (3 - k) : 12 + row * 4 + k;   // 第幾階（0 = 最低）
+    const s = kind === FURN.STAIR_UP ? (2 - row) * 4 + (3 - k) : 12 + row * 4 + k;   // 第幾階（0 = 最低）
     const l = Math.round(48 + (s + 1) / 24 * 120);                       // 高度 → 亮度
     R_(X + 1, Y + k * 4, 14, 3, `rgb(${l},${l - 6},${l - 14})`);
     R_(X + 1, Y + k * 4, 14, 1, `rgb(${l + 22},${l + 16},${l + 6})`);    // 踏面的亮邊
@@ -237,13 +237,13 @@ function makeUpperCanvas(b) {
   const fctx2 = fL.getContext('2d', { willReadFrequently: true });
   for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) {
     const v = up.t[y * b.w + x], X = x * TILE, Y = y * TILE;
-    if (up.furn[y * b.w + x] === 36) {                      // 第一段樓梯的上方（二樓看）：粉刷的室內牆
+    if (up.furn[y * b.w + x] === FURN.STAIR_WALL_1) {                      // 第一段樓梯的上方（二樓看）：粉刷的室內牆
       drawStairWall(g, X, Y, y + b.y - up.well.r0 - 1, x + b.x - up.well.c0, b, 1);
       continue;
     }
     const mat = b.type === 'house' ? 1 : b.type === 'cabin' ? 2 : 0;   // 二樓的牆也跟著建築的材質（第 146 項）
     if (v === T_WALL) { wallTile(g, X, Y, mat, x + y); continue; }
-    if (up.furn[y * b.w + x] === 35) { drawStairTile(g, X, Y, 35); continue; }   // 樓梯井（欄杆）
+    if (up.furn[y * b.w + x] === FURN.STAIR_RAIL) { drawStairTile(g, X, Y, FURN.STAIR_RAIL); continue; }   // 樓梯井（欄杆）
     if (v === T_WIN) {                                        // 窗戶：兩格相連畫成一整片（第 145 項）
       const isW = (dx, dy) => x + dx >= 0 && x + dx < b.w && y + dy >= 0 && y + dy < b.h && up.t[(y + dy) * b.w + x + dx] === T_WIN;
       winTile(g, X, Y, mat, y === 0 || y === b.h - 1, isW(-1, 0), isW(1, 0), isW(0, -1), isW(0, 1));
@@ -256,9 +256,9 @@ function makeUpperCanvas(b) {
     if (v === T_STAIR) drawStairTile(g, X, Y, up.furn[y * b.w + x] || 33, y + b.y - up.well.r0 - 1);
     if (v === T_FURN) {
       g = fctx2;
-      if (up.furn[y * b.w + x] === 3) { R_(X, Y + 2, TILE, 12, '#6b5136'); R_(X, Y + 2, TILE, 2, '#7f6242'); }   // 辦公桌
-      else if (up.furn[y * b.w + x] === 4) { R_(X, Y + 1, TILE, 14, '#3e5a8a'); R_(X, Y + 11, TILE, 4, '#30486e'); R_(X + 2, Y + 3, 5, 5, '#f0ece0'); }   // 床（第 170 項：不畫深色床架）
-      else if (up.furn[y * b.w + x] === 52) drawBunk(g, X, Y, !(x > 0 && up.furn[y * b.w + x - 1] === 52));   // 警察宿舍的上下鋪
+      if (up.furn[y * b.w + x] === FURN.DESK) { R_(X, Y + 2, TILE, 12, '#6b5136'); R_(X, Y + 2, TILE, 2, '#7f6242'); }   // 辦公桌
+      else if (up.furn[y * b.w + x] === FURN.BED) { R_(X, Y + 1, TILE, 14, '#3e5a8a'); R_(X, Y + 11, TILE, 4, '#30486e'); R_(X + 2, Y + 3, 5, 5, '#f0ece0'); }   // 床（第 170 項：不畫深色床架）
+      else if (up.furn[y * b.w + x] === FURN.BUNK) drawBunk(g, X, Y, !(x > 0 && up.furn[y * b.w + x - 1] === FURN.BUNK));   // 警察宿舍的上下鋪
       else { R_(X, Y + 2, TILE, 12, '#2c3036'); R_(X, Y + 2, TILE, 2, '#4a5058'); R_(X + 2, Y + 5, 5, 6, '#8a6236'); R_(X + 9, Y + 5, 5, 6, '#7a5a30'); }   // 倉庫貨架＋紙箱
       g = mainG;
     }
@@ -286,7 +286,7 @@ function floorOver(b) {
   const out = [], L = b.up.furnL;
   for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) {
     const i = y * b.w + x, f = b.up.furn[i]; if (b.up.t[i] !== T_FURN) continue;
-    const bunk = !b.basement && f === 52, shelf = b.basement && f === 1;
+    const bunk = !b.basement && f === FURN.BUNK, shelf = b.basement && f === FURN.SHELF;
     if (!bunk && !shelf) continue;                            // 其他二樓、地下室的家具都畫在格子裡面、而且很矮，不用
     const X = (b.x + x) * TILE, Y = (b.y + y) * TILE, lx = x * TILE, ly = y * TILE, cv = document.createElement('canvas'); cv.width = TILE + 2; cv.height = TILE + 12;
     cv.getContext('2d').drawImage(L, lx - 1, ly - 12, TILE + 2, TILE + 12, 0, 0, TILE + 2, TILE + 12);   // 從描好邊的家具圖層剪下來（第 168 項）
@@ -312,7 +312,7 @@ function makeBasementCanvas(b) {
   };
   for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) {
     const v = T(x, y), f = F(x, y), X = x * TILE, Y = y * TILE;
-    if (v === T_WALL && f === 36) {                                    // 第 167 項：第一段樓梯的下面（地下室走不到）＝室內牆（地下室比較暗的水泥色）＋「1F 出口」指示牌
+    if (v === T_WALL && f === FURN.STAIR_WALL_1) {                                    // 第 167 項：第一段樓梯的下面（地下室走不到）＝室內牆（地下室比較暗的水泥色）＋「1F 出口」指示牌
       drawStairWall(g, X, Y, y + b.y - up.well.r0 - 1, x + b.x - up.well.c0, b, 1, { sign: '1F', col: '#8a8e94' });
       continue;
     }
@@ -325,22 +325,22 @@ function makeBasementCanvas(b) {
     }
     if (v === T_STAIR) { R_(X, Y, TILE, TILE, '#1e1b17'); drawStairTile(g, X, Y, f || 33, y + b.y - up.well.r0 - 1); continue; }
     floor(X, Y);
-    if (v === T_WIN || f === 55) {                                     // 鐵欄杆、牢門
-      if (f === 55) {                                                  // 打開的牢門：門片往牆邊轉開
+    if (v === T_WIN || f === FURN.CELL_DOOR_OPEN) {                                     // 鐵欄杆、牢門
+      if (f === FURN.CELL_DOOR_OPEN) {                                                  // 打開的牢門：門片往牆邊轉開
         R_(X, Y + 6, 2, 10, '#2a2c30'); for (let k = 0; k < 3; k++) R_(X - 1 + k * 0, Y + 6 + k * 3, 3, 1, '#4a4e54');
         R_(X + 14, Y, 2, TILE, '#2a2c30');
         continue;
       }
       R_(X, Y + 1, TILE, 2, '#3a3e44'); R_(X, Y + 13, TILE, 2, '#2a2c30');                                        // 上下的橫桿
       for (let k = 1; k < TILE; k += 3) { R_(X + k, Y + 1, 1, 14, '#22252a'); R_(X + k, Y + 1, 1, 1, '#7a7e86'); }   // 一根一根的鐵條
-      if (f === 56) { R_(X + 5, Y + 6, 6, 5, '#5a5e62'); R_(X + 7, Y + 7, 2, 3, '#c9a040'); R_(X + 5, Y + 6, 6, 1, '#8a8e94'); }   // 鎖住的牢門：門鎖
+      if (f === FURN.CELL_DOOR_LOCKED) { R_(X + 5, Y + 6, 6, 5, '#5a5e62'); R_(X + 7, Y + 7, 2, 3, '#c9a040'); R_(X + 5, Y + 6, 6, 1, '#8a8e94'); }   // 鎖住的牢門：門鎖
       continue;
     }
     if (v === T_FURN) {
       g = fctx2;
-      if (f === 57) { R_(X + 1, Y + 3, 14, 8, '#6a6250'); R_(X + 1, Y + 3, 14, 1, '#8a826a'); R_(X + 1, Y + 11, 14, 1, '#4a4438'); R_(X + 3, Y + 12, 2, 3, '#1a1a1c'); R_(X + 11, Y + 12, 2, 3, '#1a1a1c'); }   // 床板（第 170 項：不畫深色外框）
-      else if (f === 14 || f === 3) { R_(X, Y + 2, TILE, 10, '#5a5a5e'); R_(X, Y + 2, TILE, 2, '#7a7a80'); R_(X, Y + 12, TILE, 2, '#3a3a3e'); if (f === 3) R_(X + 4, Y + 4, 6, 4, '#e8e4d8'); }   // 偵訊桌、值班桌（鐵桌）
-      else if (f === 59) { R_(X + 4, Y + 3, 8, 9, '#2a2c30'); R_(X + 5, Y + 4, 6, 5, '#4a4e54'); }   // 椅子
+      if (f === FURN.CELL_BED) { R_(X + 1, Y + 3, 14, 8, '#6a6250'); R_(X + 1, Y + 3, 14, 1, '#8a826a'); R_(X + 1, Y + 11, 14, 1, '#4a4438'); R_(X + 3, Y + 12, 2, 3, '#1a1a1c'); R_(X + 11, Y + 12, 2, 3, '#1a1a1c'); }   // 床板（第 170 項：不畫深色外框）
+      else if (f === FURN.LONG_TABLE || f === FURN.DESK) { R_(X, Y + 2, TILE, 10, '#5a5a5e'); R_(X, Y + 2, TILE, 2, '#7a7a80'); R_(X, Y + 12, TILE, 2, '#3a3a3e'); if (f === FURN.DESK) R_(X + 4, Y + 4, 6, 4, '#e8e4d8'); }   // 偵訊桌、值班桌（鐵桌）
+      else if (f === FURN.CHAIR) { R_(X + 4, Y + 3, 8, 9, '#2a2c30'); R_(X + 5, Y + 4, 6, 5, '#4a4e54'); }   // 椅子
       else drawBShelf(g, X, Y);                                       // 鐵架子＋證物盒
       g = mainG;
     }
@@ -358,7 +358,7 @@ function nearLockedDoor() {
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
     const x = tx + dx, y = ty + dy; if (x < b.x || y < b.y || x >= b.x + b.w || y >= b.y + b.h) continue;
     const i = (y - b.y) * b.w + x - b.x;
-    if (b.up.furn[i] === 56 && Math.hypot(x * TILE + 8 - p.x, y * TILE + 8 - p.y) < 22) return { b, x, y, i };
+    if (b.up.furn[i] === FURN.CELL_DOOR_LOCKED && Math.hypot(x * TILE + 8 - p.x, y * TILE + 8 - p.y) < 22) return { b, x, y, i };
   }
   return null;
 }
@@ -369,7 +369,7 @@ function updatePry(dt) {
   R.pry.t += dt;
   if ((R.pry.t * 6 | 0) !== (R.pry.k || 0)) { R.pry.k = R.pry.t * 6 | 0; beep(180 + rnd(60), .03, .03, 'square'); }   // 撬鎖的金屬聲
   if (R.pry.t >= PRY_TIME) {
-    d.b.up.t[d.i] = T_FLOOR; d.b.up.furn[d.i] = 55; d.b.up.cv = null;     // 牢門打開了（重畫地下室）
+    d.b.up.t[d.i] = T_FLOOR; d.b.up.furn[d.i] = FURN.CELL_DOOR_OPEN; d.b.up.cv = null;     // 牢門打開了（重畫地下室）
     toast('🔓 牢門撬開了'); beep(420, .08, .06, 'triangle'); R.pry = null;
   }
 }
@@ -1136,7 +1136,7 @@ function drawDeco() {
 // 擋路的物件＝黑色描邊；可以穿過的＝比較淡的深灰色描邊
 const OUTLINE_BLOCK = [0, 0, 0], OUTLINE_PASS = [74, 74, 80];
 // 第 169 項：空地上的小擺設（碎磚堆、稻草人、帳篷、營火）——沒有碰撞，格子是空地（T_G），只是 furn 記著要畫什麼
-const DECO_FURN = new Set([46, 48, 49, 50, 60, 61, 62, 63, 69, 70, 71, 75, 76]);   // 69 警告牌、70 倒下的交通錐、71 彈殼（第 184 項）；75 矮花圃、76 矮灌木（第 185 項）   // 63：死路盡頭的施工路障（第 176 項）   // 62：倒在地上的籬笆（第 175 項）   // 60：檢查哨的工地照明燈、61：沙包（第 173 項）
+const DECO_FURN = new Set([FURN.RUBBLE, FURN.SCARECROW, FURN.TENT, FURN.CAMPFIRE, FURN.WORK_LIGHT, FURN.SANDBAGS, FURN.FALLEN_FENCE, FURN.ROADBLOCK, FURN.WARNING_SIGN, FURN.FALLEN_CONE, FURN.SHELL_CASINGS, FURN.FLOWER_BED, FURN.HEDGE]);   // 69 警告牌、70 倒下的交通錐、71 彈殼（第 184 項）；75 矮花圃、76 矮灌木（第 185 項）   // 63：死路盡頭的施工路障（第 176 項）   // 62：倒在地上的籬笆（第 175 項）   // 60：檢查哨的工地照明燈、61：沙包（第 173 項）
 // 在一張「只有物件、背景透明」的圖層上描邊：不透明的像素（alpha ≥ thr）是物件的外形，
 // 外形旁邊（上下左右）不是外形的像素塗成描邊的顏色。半透明的影子、鐵網的網眼不算外形，所以不會被描
 function outlineLayer(cv, rgb, thr = 150) {
@@ -1211,7 +1211,7 @@ function renderMapCanvas(M) {
   function extraFurn(X, Y, k, x, y, same) {
     const W = M.w, F = (xx, yy) => M.furn[yy * W + xx];
     const Le = !same(-1, 0), Re = !same(1, 0), dark = '#14120f';
-    if (k === 64 || k === 65) {                    // 橫的貨櫃（長 5～6 格、深 2 格）：上面那排＝鐵皮屋頂，下面那排＝屋頂尾端＋朝南的正面
+    if (k === FURN.CONTAINER_H || k === FURN.CONTAINER_H2) {                    // 橫的貨櫃（長 5～6 格、深 2 格）：上面那排＝鐵皮屋頂，下面那排＝屋頂尾端＋朝南的正面
       const top = !same(0, -1), yt = top ? y : y - 1;
       let sx = x; while (F(sx - 1, y) === k) sx--; let ex = x; while (F(ex + 1, y) === k) ex++;
       const hv = hsh(sx, yt), col = CONT_PAL[hv % 5], face = shade(col, -.28), stacked = hv % 3 === 0 && ex - sx >= 3;
@@ -1237,7 +1237,7 @@ function renderMapCanvas(M) {
         if (hsh(x, y) % 5 === 0) { R_(X + 2, Y + 10, 6, 1, '#c84a8a'); R_(X + 4, Y + 9, 1, 2, '#c84a8a'); }   // 噴漆
         if (Le) R_(X, Y, 1, 13, dark); if (Re) R_(X + 15, Y, 1, 13, dark);
       }
-    } else if (k === 66 || k === 67) {             // 直的貨櫃（寬 2 格、長 5～6 格）：從上面看到的鐵皮屋頂，最南端露出正面
+    } else if (k === FURN.CONTAINER_V || k === FURN.CONTAINER_V2) {             // 直的貨櫃（寬 2 格、長 5～6 格）：從上面看到的鐵皮屋頂，最南端露出正面
       const left = !same(-1, 0), xl = left ? x : x - 1;
       let sy = y; while (F(x, sy - 1) === k) sy--; let ey = y; while (F(x, ey + 1) === k) ey++;
       const hv = hsh(xl, sy), col = CONT_PAL[hv % 5], face = shade(col, -.28), T0 = y === sy, B0 = y === ey;
@@ -1248,7 +1248,7 @@ function renderMapCanvas(M) {
         if (left) { R_(X + 12, Y + 8, 1, 5, '#a8a89c'); R_(X + 14, Y + 8, 1, 5, '#a8a89c'); } else { R_(X + 1, Y + 8, 1, 5, '#a8a89c'); R_(X + 3, Y + 8, 1, 5, '#a8a89c'); } }
       if (hsh(x, y) % 4 === 0) R_(X + 3 + hsh(x, y) % 8, r0 + 2, 3, 2, '#6a3a1e');
       R_(left ? X : X + 15, r0, 1, (B0 ? Y + 14 : r1) - r0, dark);
-    } else if (k === 68) {                         // 沙包牆：三層交錯堆起來的沙包
+    } else if (k === FURN.SANDBAG_WALL) {                         // 沙包牆：三層交錯堆起來的沙包
       R_(X, Y + 13, TILE, 3, 'rgba(0,0,0,.32)');
       for (let r = 0; r < 3; r++) {
         const yy = Y + 9 - r * 4, o = r % 2 ? 4 : 0;
@@ -1257,39 +1257,39 @@ function renderMapCanvas(M) {
           R_(X + x1, yy, x2 - x1, 5, '#a08a5e'); R_(X + x1, yy, x2 - x1, 1, '#c4ae80'); R_(X + x1, yy + 4, x2 - x1, 1, '#6e5e40');
         }
       }
-    } else if (k === 69) {                         // 警告牌（禁止通行）：柱子＋紅色圓牌＋白色橫槓
+    } else if (k === FURN.WARNING_SIGN) {                         // 警告牌（禁止通行）：柱子＋紅色圓牌＋白色橫槓
       R_(X + 5, Y + 13, 7, 2, 'rgba(0,0,0,.3)');
       R_(X + 7, Y + 2, 2, 12, '#4a4a4e'); R_(X + 7, Y + 2, 1, 12, '#6a6a70');
       g.fillStyle = '#c83228'; g.beginPath(); g.arc(X + 8, Y - 1, 5.5, 0, 7); g.fill();
       R_(X + 4, Y - 2, 9, 2, '#f0f0ec');
       R_(X + 2, Y + 6, 12, 4, '#e8d84a'); R_(X + 3, Y + 7, 10, 1, '#2a2a2a'); R_(X + 3, Y + 8, 7, 1, '#2a2a2a');   // 下面一塊黃色的「檢疫區」小牌
-    } else if (k === 70) {                         // 倒在地上的交通錐
+    } else if (k === FURN.FALLEN_CONE) {                         // 倒在地上的交通錐
       R_(X + 3, Y + 11, 11, 2, 'rgba(0,0,0,.3)');
       R_(X + 4, Y + 8, 8, 3, '#e0701e'); R_(X + 2, Y + 9, 2, 1, '#e0701e'); R_(X + 6, Y + 8, 2, 3, '#f0f0ec'); R_(X + 4, Y + 8, 8, 1, '#f09040');
       R_(X + 12, Y + 6, 2, 6, '#2a2a2a');
-    } else if (k === 71) {                         // 地上的彈殼（幾顆黃銅色的小點）
+    } else if (k === FURN.SHELL_CASINGS) {                         // 地上的彈殼（幾顆黃銅色的小點）
       for (let i = 0; i < 6; i++) { const h1 = hsh(x * 7 + i, y * 3 + i); R_(X + 1 + h1 % 13, Y + 2 + (h1 >> 5) % 12, 2, 1, i % 2 ? '#c8a040' : '#8a6a20'); }
-    } else if (k === 72) {                         // 公園的石柱門柱（往上凸出）
+    } else if (k === FURN.PARK_PILLAR) {                         // 公園的石柱門柱（往上凸出）
       R_(X + 1, Y + 13, 14, 3, 'rgba(0,0,0,.3)');
       R_(X + 3, Y - 6, 10, 19, '#8a8478'); R_(X + 3, Y - 6, 2, 19, '#a49e90'); R_(X + 11, Y - 6, 2, 19, '#6a645a');
       for (let j = Y - 2; j < Y + 11; j += 4) R_(X + 3, j, 10, 1, '#746e62');
       R_(X + 2, Y - 9, 12, 4, '#b4ae9e'); R_(X + 2, Y - 9, 12, 1, '#ccc6b6'); R_(X + 2, Y - 6, 12, 1, '#5a554c');
       R_(X + 2, Y + 11, 12, 2, '#6a645a');
-    } else if (k === 73) {                         // 垃圾桶（綠色、圓筒）
+    } else if (k === FURN.TRASH_BIN) {                         // 垃圾桶（綠色、圓筒）
       R_(X + 3, Y + 12, 10, 3, 'rgba(0,0,0,.3)');
       R_(X + 4, Y + 3, 8, 10, '#3a5a3a'); R_(X + 6, Y + 4, 1, 8, '#2e4a2e'); R_(X + 9, Y + 4, 1, 8, '#2e4a2e'); R_(X + 4, Y + 3, 1, 10, '#4e7a4e');
       R_(X + 3, Y + 1, 10, 3, '#4a6a4a'); R_(X + 3, Y + 1, 10, 1, '#6a8a6a'); R_(X + 5, Y + 2, 6, 1, '#141414');
-    } else if (k === 74) {                         // 公園地圖告示牌：兩支腳＋木框＋一張小地圖
+    } else if (k === FURN.PARK_MAP_SIGN) {                         // 公園地圖告示牌：兩支腳＋木框＋一張小地圖
       R_(X + 2, Y + 12, 12, 3, 'rgba(0,0,0,.3)');
       R_(X + 3, Y + 4, 2, 9, '#4a3a2a'); R_(X + 11, Y + 4, 2, 9, '#4a3a2a');
       R_(X + 1, Y - 5, 14, 10, '#3a2e22'); R_(X + 2, Y - 4, 12, 8, '#d8d4c0');
       R_(X + 3, Y - 3, 4, 3, '#6a9a5a'); R_(X + 9, Y - 3, 3, 2, '#5a8ab0'); R_(X + 7, Y - 3, 1, 6, '#b89a6a'); R_(X + 3, Y + 1, 9, 1, '#b89a6a');
       R_(X + 5, Y + 2, 2, 1, '#c83228'); R_(X + 1, Y + 5, 14, 1, '#2a2018');
-    } else if (k === 75) {                         // 矮花圃：一圈矮磚邊、裡面幾朵小花
+    } else if (k === FURN.FLOWER_BED) {                         // 矮花圃：一圈矮磚邊、裡面幾朵小花
       R_(X + 1, Y + 5, 14, 9, '#3a2a1e'); R_(X + 1, Y + 4, 14, 1, '#9a6a4a'); R_(X + 1, Y + 13, 14, 2, '#7a4a34');
       for (let i = 0; i < 6; i++) { const h1 = hsh(x * 5 + i, y * 11 + i), fx = X + 2 + h1 % 12, fy = Y + 6 + (h1 >> 4) % 6;
         R_(fx, fy + 1, 1, 2, '#3a6a2a'); R_(fx, fy, 1, 1, ['#e0d040', '#d84a6a', '#f0f0f0', '#a86ad8'][(h1 >> 8) % 4]); }
-    } else if (k === 76) {                         // 修剪過的矮灌木（一段一段）
+    } else if (k === FURN.HEDGE) {                         // 修剪過的矮灌木（一段一段）
       R_(X, Y + 12, TILE, 3, 'rgba(0,0,0,.25)');
       const x0 = X + (Le ? 1 : 0), w0 = TILE - (Le ? 1 : 0) - (Re ? 1 : 0);
       R_(x0, Y + 4, w0, 9, '#2a4a2c'); R_(x0, Y + 4, w0, 3, '#3a6a3a'); R_(x0, Y + 4, w0, 1, '#4a7a46');
@@ -1307,14 +1307,14 @@ function renderMapCanvas(M) {
       R_(X, Y + top + th, TILE, fh, fc); R_(X, Y + top + th, TILE, 1, shade(fc, -.25));
       if (Le) R_(X, Y + top, 1, th + fh, '#14120f'); if (Re) R_(X + 15, Y + top, 1, th + fh, '#14120f');
     };
-    const isF = (dx, dy) => { const f = M.furn[(y + dy) * M.w + x + dx]; return M.t[(y + dy) * M.w + x + dx] === T_FURN && (f === 40 || f === 45); };
-    if (k === 60) {                                // 第 173 項：檢查哨的工地照明燈（三腳架＋燈頭；晚上亮著）
+    const isF = (dx, dy) => { const f = M.furn[(y + dy) * M.w + x + dx]; return M.t[(y + dy) * M.w + x + dx] === T_FURN && (f === FURN.FENCE || f === FURN.GATE_POST); };
+    if (k === FURN.WORK_LIGHT) {                                // 第 173 項：檢查哨的工地照明燈（三腳架＋燈頭；晚上亮著）
       R_(X + 4, Y + 13, 9, 2, 'rgba(0,0,0,.3)');
       R_(X + 3, Y + 6, 1, 8, '#3a3c40'); R_(X + 12, Y + 6, 1, 8, '#3a3c40'); R_(X + 8, Y + 6, 1, 9, '#3a3c40');   // 三腳架
       R_(X + 7, Y - 8, 2, 15, '#4a4e54'); R_(X + 7, Y - 8, 1, 15, '#7a7e86');                                      // 立桿
       R_(X + 3, Y - 12, 10, 5, '#2a2c30'); R_(X + 4, Y - 11, 8, 3, '#f4ecc8'); R_(X + 4, Y - 11, 8, 1, '#fffbe8');   // 燈頭（亮著的燈面）
       R_(X + 10, Y + 9, 5, 4, '#c8a020'); R_(X + 10, Y + 9, 5, 1, '#e0c040');                                       // 小發電機
-    } else if (k === 63) {                         // 第 176 項：死路盡頭的施工路障（紅白條紋的橫板＋兩隻腳；裝飾，走得過去）
+    } else if (k === FURN.ROADBLOCK) {                         // 第 176 項：死路盡頭的施工路障（紅白條紋的橫板＋兩隻腳；裝飾，走得過去）
       const hz = same(-1, 0) || same(1, 0) || !(same(0, -1) || same(0, 1));
       if (hz) {
         R_(X, Y + 12, TILE, 2, 'rgba(0,0,0,.25)');
@@ -1327,36 +1327,36 @@ function renderMapCanvas(M) {
         for (let k2 = 0; k2 < TILE; k2++) R_(X + 6, Y + k2, 3, 1, ((k2 + y * 16) & 7) < 4 ? '#d8342a' : '#f0f0ec');
         R_(X + 4, Y + 2, 7, 1, '#3a3a3e'); R_(X + 4, Y + 13, 7, 1, '#3a3a3e');
       }
-    } else if (k === 62) {                         // 第 175 項：倒在地上的籬笆（木樁斜躺、橫木散開；走得過去）
+    } else if (k === FURN.FALLEN_FENCE) {                         // 第 175 項：倒在地上的籬笆（木樁斜躺、橫木散開；走得過去）
       R_(X + 1, Y + 11, 14, 2, 'rgba(0,0,0,.25)');
       R_(X + 1, Y + 8, 13, 2, '#7a5a34'); R_(X + 1, Y + 8, 13, 1, '#9a7a4a');
       R_(X + 3, Y + 4, 2, 7, '#6a4a2a'); R_(X + 10, Y + 6, 4, 2, '#6a4a2a'); R_(X + 6, Y + 11, 6, 1, '#8a6a40');
-    } else if (k === 61) {                         // 第 173 項：沙包（疊兩層，裝飾，不擋路）
+    } else if (k === FURN.SANDBAGS) {                         // 第 173 項：沙包（疊兩層，裝飾，不擋路）
       R_(X + 1, Y + 13, 15, 2, 'rgba(0,0,0,.3)');
       for (const [bx2, by2] of [[1, 8], [8, 8], [4, 3]]) { R_(X + bx2, Y + by2, 7, 5, '#a8946a'); R_(X + bx2, Y + by2, 7, 1, '#c8b488'); R_(X + bx2, Y + by2 + 4, 7, 1, '#7a6a48'); R_(X + bx2 + 3, Y + by2 + 1, 1, 3, '#8a7a54'); }
-    } else if (k === 46) {                         // 第 161 項：碎磚堆（倒塌房子的瓦礫）
+    } else if (k === FURN.RUBBLE) {                         // 第 161 項：碎磚堆（倒塌房子的瓦礫）
       R_(X + 1, Y + 12, 15, 3, 'rgba(0,0,0,.3)');
       for (const [bx2, by2, w2, h2, c2] of [[2, 7, 6, 5, '#8a5a44'], [7, 5, 6, 6, '#7a7a74'], [4, 3, 5, 4, '#9a6a50'], [10, 9, 5, 4, '#6a4a3a'], [1, 10, 4, 3, '#8a8a84']]) {
         R_(X + bx2, Y + by2, w2, h2, c2); R_(X + bx2, Y + by2, w2, 1, shade(c2, .2)); R_(X + bx2, Y + by2 + h2 - 1, w2, 1, shade(c2, -.3));
       }
       R_(X + 12, Y + 2, 1, 6, '#5a5e62'); R_(X + 11, Y + 2, 3, 1, '#5a5e62');                   // 露出來的鋼筋
-    } else if (k === 48) {                         // 稻草人：十字木架、稻草身體、破帽子
+    } else if (k === FURN.SCARECROW) {                         // 稻草人：十字木架、稻草身體、破帽子
       R_(X + 5, Y + 13, 7, 2, 'rgba(0,0,0,.3)');
       R_(X + 7, Y - 4, 2, 18, '#6a4a2a'); R_(X + 2, Y + 1, 12, 2, '#6a4a2a');
       R_(X + 5, Y + 1, 6, 7, '#8a6a3a'); R_(X + 5, Y + 3, 6, 1, '#c8a850');
       R_(X + 1, Y + 2, 2, 3, '#d8c070'); R_(X + 13, Y + 2, 2, 3, '#d8c070');                   // 手上露出來的稻草
       R_(X + 6, Y - 5, 4, 4, '#d8c890'); R_(X + 4, Y - 7, 8, 2, '#3a3028'); R_(X + 6, Y - 9, 4, 2, '#3a3028');   // 頭＋帽子
-    } else if (k === 49) {                         // 帳篷（2 格）：三角形的帆布＋門簾，有的破了洞
+    } else if (k === FURN.TENT) {                         // 帳篷（2 格）：三角形的帆布＋門簾，有的破了洞
       const L1 = !same(-1, 0), col = ['#5a6a3a', '#3a5a7a', '#8a5a2a'][(x * 3 + y) % 3];
       R_(X, Y + 13, TILE, 2, 'rgba(0,0,0,.3)');
       for (let r = 0; r < 12; r++) { const half = L1 ? Math.min(16, 4 + r) : 16; R_(L1 ? X + 16 - half : X, Y + 2 + r, half, 1, r < 2 ? shade(col, .25) : col); }
       R_(L1 ? X + 14 : X, Y + 2, 2, 12, shade(col, -.3));                                    // 帳篷的脊
       if (!L1) { R_(X + 4, Y + 7, 6, 7, '#1a1a14'); R_(X + 10, Y + 7, 2, 7, shade(col, -.15)); }   // 門簾打開
       if ((x + y) % 2) R_(L1 ? X + 8 : X + 12, Y + 6, 2, 2, '#1a1a14');                        // 破洞
-    } else if (k === 50) {                         // 熄掉的營火：一圈石頭＋燒黑的木頭＋灰
+    } else if (k === FURN.CAMPFIRE) {                         // 熄掉的營火：一圈石頭＋燒黑的木頭＋灰
       for (let a = 0; a < 8; a++) R_(X + 8 + Math.round(Math.cos(a / 8 * 6.283) * 5) - 1, Y + 9 + Math.round(Math.sin(a / 8 * 6.283) * 3) - 1, 3, 2, '#7a7a74');
       R_(X + 5, Y + 7, 7, 4, '#3a3a38'); R_(X + 5, Y + 8, 7, 1, '#2a1a10'); R_(X + 7, Y + 6, 1, 5, '#2a1a10'); R_(X + 9, Y + 9, 1, 1, '#8a3a1a');
-    } else if (k === 53) {                         // 第 169 項：菜園的矮木籬笆——木樁＋兩條橫木（直的那邊畫成一排木樁）
+    } else if (k === FURN.GARDEN_FENCE) {                         // 第 169 項：菜園的矮木籬笆——木樁＋兩條橫木（直的那邊畫成一排木樁）
       const hz = same(-1, 0) || same(1, 0) || !(same(0, -1) || same(0, 1));
       if (hz) {
         R_(X, Y + 13, TILE, 2, 'rgba(0,0,0,.25)');
@@ -1367,7 +1367,7 @@ function renderMapCanvas(M) {
         R_(X + 6, Y, 2, TILE, '#8a6a40'); R_(X + 6, Y, 1, TILE, '#a8885a');
         for (const py3 of [1, 9]) { R_(X + 5, Y + py3, 4, 5, '#6a4a2a'); R_(X + 5, Y + py3, 4, 1, '#9a7a4a'); }
       }
-    } else if (k === 47) {                         // 第 157 項：警察局的圍牆——矮水泥牆＋上面一排黑色鐵欄杆
+    } else if (k === FURN.POLICE_FENCE) {                         // 第 157 項：警察局的圍牆——矮水泥牆＋上面一排黑色鐵欄杆
       const hz = !(same(0, -1) || same(0, 1)) || same(-1, 0) || same(1, 0);
       if (hz) {
         R_(X, Y + 12, TILE, 3, 'rgba(0,0,0,.3)'); R_(X, Y + 7, TILE, 6, '#9a9a94'); R_(X, Y + 7, TILE, 1, '#c0c0b8');
@@ -1376,11 +1376,11 @@ function renderMapCanvas(M) {
         R_(X + 4, Y, 8, TILE, '#9a9a94'); R_(X + 4, Y, 2, TILE, '#c0c0b8'); R_(X + 11, Y, 1, TILE, 'rgba(0,0,0,.3)');
         for (let k2 = 1; k2 < TILE; k2 += 3) R_(X + 6, Y + k2, 4, 1, '#2a2a30');
       }
-    } else if (k === 51) {                         // 槍架（槍械室）：牆邊的鐵架子，上面掛著幾把槍的輪廓（大多被拿走了）
+    } else if (k === FURN.GUN_RACK) {                         // 槍架（槍械室）：牆邊的鐵架子，上面掛著幾把槍的輪廓（大多被拿走了）
       sh(Y + 14); R_(X, Y - 6, TILE, 20, '#1a1c20'); R_(X + 1, Y - 5, 14, 18, '#3a4048'); R_(X + 1, Y - 5, 14, 1, '#5a6068');
       for (const gx2 of [3, 8, 12]) if ((gx2 + x) % 3) { R_(X + gx2, Y - 3, 1, 12, '#15161a'); R_(X + gx2 - 1, Y + 5, 2, 3, '#15161a'); } else R_(X + gx2, Y - 3, 1, 12, 'rgba(0,0,0,.25)');   // 槍（或空掉的位置）
       R_(X, Y + 9, TILE, 4, '#2a2e34');
-    } else if (k === 40) {                         // 第 158 項：鐵網——細細的柱子＋上面的橫桿＋菱形網眼（看得穿）；斷掉的那一端網子往外翻開
+    } else if (k === FURN.FENCE) {                         // 第 158 項：鐵網——細細的柱子＋上面的橫桿＋菱形網眼（看得穿）；斷掉的那一端網子往外翻開
       const hz = isF(-1, 0) || isF(1, 0) || !(isF(0, -1) || isF(0, 1)), vt = isF(0, -1) || isF(0, 1);
       const mesh = 'rgba(170,178,184,.55)';
       if (hz) {
@@ -1401,11 +1401,11 @@ function renderMapCanvas(M) {
         if (y % 2 === 0) { R_(X + 6, Y + 6, 4, 3, '#5a6268'); R_(X + 6, Y + 6, 4, 1, '#9aa2a8'); }
         for (const d of [-1, 1]) if (!isF(0, d) && !hz) { const ey = d < 0 ? Y : Y + 11; R_(X + 3, ey, 4, 4, 'rgba(170,178,184,.7)'); R_(X + 9, ey + 1, 3, 3, 'rgba(120,128,134,.6)'); }
       }
-    } else if (k === 45) {                         // 大門的門柱（方形水泥柱＋黃黑警示條）
+    } else if (k === FURN.GATE_POST) {                         // 大門的門柱（方形水泥柱＋黃黑警示條）
       R_(X + 3, Y + 13, 12, 3, 'rgba(0,0,0,.35)');
       R_(X + 3, Y - 6, 10, 19, '#1a1a1a'); R_(X + 4, Y - 5, 8, 4, '#a8a8a0'); R_(X + 4, Y - 1, 8, 13, '#7a7a74');
       for (let r = 0; r < 12; r += 4) { R_(X + 4, Y + r, 8, 2, '#e0b020'); R_(X + 4, Y + r + 2, 8, 2, '#222'); }
-    } else if (k === 41) {                         // 堆高機（2 格）：左邊是貨叉＋門架，右邊是駕駛座＋配重；黃色車身
+    } else if (k === FURN.FORKLIFT) {                         // 堆高機（2 格）：左邊是貨叉＋門架，右邊是駕駛座＋配重；黃色車身
       const L1 = !same(-1, 0);
       R_(X, Y + 13, TILE, 2, 'rgba(0,0,0,.35)');
       if (L1) {
@@ -1420,7 +1420,7 @@ function renderMapCanvas(M) {
         R_(X + 10, Y + 4, 5, 8, '#5a5a5a'); R_(X + 10, Y + 4, 5, 1, '#7a7a7a');           // 配重
         for (const wx of [1, 9]) { R_(X + wx, Y + 11, 5, 4, '#111'); R_(X + wx + 1, Y + 12, 3, 1, '#3a3a3a'); }   // 輪子
       }
-    } else if (k === 42) {                         // 高貨架（倉庫）：橘色的立柱、藍色的橫樑，一層一層放著紙箱、包膜的棧板
+    } else if (k === FURN.RACK) {                         // 高貨架（倉庫）：橘色的立柱、藍色的橫樑，一層一層放著紙箱、包膜的棧板
       sh(Y + 14); R_(X, Y - 8, TILE, 22, '#1a1c20');
       R_(X, Y - 8, TILE, 3, '#4a6a9a'); R_(X, Y - 8, TILE, 1, '#6a8aba');                  // 最上面的橫樑（頂面）
       for (const ry of [-5, 2]) {
@@ -1433,63 +1433,63 @@ function renderMapCanvas(M) {
       R_(X, Y + 9, TILE, 4, '#3a3a3e');
       if (!same(-1, 0)) R_(X, Y - 8, 2, 22, '#d8701e'); if (!same(1, 0)) R_(X + 14, Y - 8, 2, 22, '#d8701e');   // 立柱
       if (x % 3 === 0) R_(X + 7, Y - 8, 2, 22, '#d8701e');
-    } else if (k === 43) {                         // 棧板：木頭棧板上疊著紙箱或包膜的貨
+    } else if (k === FURN.PALLET) {                         // 棧板：木頭棧板上疊著紙箱或包膜的貨
       R_(X + 1, Y + 13, 15, 2, 'rgba(0,0,0,.3)');
       R_(X + 1, Y + 10, 14, 3, '#8a6a3e'); R_(X + 3, Y + 12, 2, 1, '#2a1e10'); R_(X + 11, Y + 12, 2, 1, '#2a1e10');
       const c = (x * 5 + y) % 3;
       if (c < 2) { R_(X + 2, Y + 2, 12, 8, c ? '#c8c0b0' : '#b08a50'); R_(X + 2, Y + 2, 12, 2, c ? '#e0dad0' : '#c8a46a'); R_(X + 2, Y + 6, 12, 1, 'rgba(0,0,0,.2)'); }
       else { R_(X + 2, Y + 6, 6, 4, '#b08a50'); R_(X + 8, Y + 7, 5, 3, '#9a7a48'); }
-    } else if (k === 44) {                         // 工作台：桌面＋虎鉗、扳手、牆上掛的工具
+    } else if (k === FURN.WORKBENCH) {                         // 工作台：桌面＋虎鉗、扳手、牆上掛的工具
       sh(Y + 14); box(3, 4, 7, '#6a5a44', '#4a3e2c');
       R_(X + 3, Y + 1, 4, 3, '#4a4e54'); R_(X + 4, Y, 2, 1, '#8a8e94');                   // 虎鉗
       R_(X + 9, Y + 4, 5, 1, '#a8acb0'); R_(X + 9, Y + 5, 1, 1, '#a8acb0');               // 扳手
       R_(X + 2, Y + 9, 12, 1, 'rgba(0,0,0,.3)');
-    } else if (k === 1 || k === 18) {                     // 貨架／書櫃：比較高，頂板＋一層一層的隔板
-      const wood = k === 18, cols = wood ? ['#a8443a', '#4a6a9a', '#c9a040', '#5a8a5a', '#8a6a9a'] : ['#c9a040', '#a8443a', '#4a8fe0', '#5a9a6a', '#d8d0c0'];
+    } else if (k === FURN.SHELF || k === FURN.BOOKCASE) {                     // 貨架／書櫃：比較高，頂板＋一層一層的隔板
+      const wood = k === FURN.BOOKCASE, cols = wood ? ['#a8443a', '#4a6a9a', '#c9a040', '#5a8a5a', '#8a6a9a'] : ['#c9a040', '#a8443a', '#4a8fe0', '#5a9a6a', '#d8d0c0'];
       sh(Y + 14); box(0, 3, 11, wood ? '#7a5a3a' : '#6a7078', wood ? '#3e2c1a' : '#2c3036');
       for (const ry of [4, 9]) {
         for (let i = 0; i < (wood ? 7 : 4); i++) { const w = wood ? 2 : 3; R_(X + 1 + i * (wood ? 2 : 4), Y + ry, w, 4, cols[(i * 3 + x * 7 + y + ry) % 5]); }   // 商品／書
         R_(X, Y + ry + 4, TILE, 1, wood ? '#5a4228' : '#4a5058');                    // 隔板
       }
-    } else if (k === 2 || k === 5) {               // 收銀台／流理台：檯面＋正面的櫃門、抽屜
-      const kit = k === 5;
+    } else if (k === FURN.REGISTER || k === FURN.SINK) {               // 收銀台／流理台：檯面＋正面的櫃門、抽屜
+      const kit = k === FURN.SINK;
       sh(Y + 14); box(2, 5, 7, kit ? '#bcbcb8' : '#7a7e86', kit ? '#8a8a86' : '#4a4e56');
       R_(X + 4, Y + 8, 1, 6, 'rgba(0,0,0,.3)'); R_(X + 11, Y + 8, 1, 6, 'rgba(0,0,0,.3)'); R_(X + 6, Y + 10, 3, 1, '#c8c8c8');   // 櫃門縫、把手
       if (kit) { if (Le) { R_(X + 3, Y + 3, 10, 3, '#5a7a8a'); R_(X + 4, Y + 3, 3, 1, '#8ab0c0'); } else { R_(X + 3, Y + 3, 4, 3, '#2a2a2a'); R_(X + 9, Y + 3, 4, 3, '#2a2a2a'); } }   // 水槽／瓦斯爐
       else if (Le) { R_(X + 3, Y - 2, 8, 5, '#22262b'); R_(X + 4, Y - 1, 6, 2, '#5ac8a0'); R_(X + 3, Y + 3, 8, 2, '#3a3e44'); }   // 收銀機（凸出檯面）
-    } else if (k === 3 || k === 14 || k === 16) {  // 辦公桌、會議長桌、小桌子：桌面＋前緣＋桌腳
-      const tc = k === 14 ? '#5a4430' : '#8a6a46', fc = k === 14 ? '#3a2a1a' : '#5e4630';
-      if (k === 16) {                              // 小圓桌
+    } else if (k === FURN.DESK || k === FURN.LONG_TABLE || k === FURN.ROUND_TABLE) {  // 辦公桌、會議長桌、小桌子：桌面＋前緣＋桌腳
+      const tc = k === FURN.LONG_TABLE ? '#5a4430' : '#8a6a46', fc = k === FURN.LONG_TABLE ? '#3a2a1a' : '#5e4630';
+      if (k === FURN.ROUND_TABLE) {                              // 小圓桌
         R_(X + 4, Y + 13, 9, 2, 'rgba(0,0,0,.3)'); R_(X + 7, Y + 8, 2, 6, '#3a2a1a');
         R_(X + 2, Y + 3, 12, 6, '#2a1c10'); R_(X + 3, Y + 3, 10, 4, tc); R_(X + 3, Y + 7, 10, 1, fc); R_(X + 9, Y + 4, 2, 2, '#e8e4d8');
       } else {
-        const bottomRow = k !== 14 || !same(0, 1);
+        const bottomRow = k !== FURN.LONG_TABLE || !same(0, 1);
         sh(Y + 14); R_(X, Y + 2, TILE, bottomRow ? 8 : 14, tc); R_(X, Y + 2, TILE, 1, shade(tc, .2));
         if (bottomRow) { R_(X, Y + 10, TILE, 2, fc); if (Le) R_(X + 1, Y + 12, 2, 3, '#2a1c10'); if (Re) R_(X + 13, Y + 12, 2, 3, '#2a1c10'); }
         if (Le) R_(X, Y + 2, 1, bottomRow ? 10 : 14, '#1e140c'); if (Re) R_(X + 15, Y + 2, 1, bottomRow ? 10 : 14, '#1e140c');
-        if (k === 3) {
+        if (k === FURN.DESK) {
           if (Le) { R_(X + 5, Y + 6, 2, 2, '#2a2a2e'); R_(X + 3, Y - 1, 8, 7, '#1e2228'); R_(X + 4, Y, 6, 5, '#4a7aa8'); R_(X + 4, Y, 2, 1, '#8ab8e0'); }   // 螢幕（立在桌上）
           else { R_(X + 2, Y + 4, 6, 4, '#e8e4d8'); R_(X + 3, Y + 5, 4, 1, '#9a968a'); R_(X + 10, Y + 4, 2, 3, '#d8d0c0'); }                             // 文件、杯子
         }
-        if (k === 14) { if (!same(0, -1)) for (const cx of [3, 10]) R_(X + cx, Y - 1, 3, 3, '#2a2a30'); if (!same(0, 1)) for (const cx of [3, 10]) R_(X + cx, Y + 14, 3, 2, '#2a2a30'); }   // 椅子
+        if (k === FURN.LONG_TABLE) { if (!same(0, -1)) for (const cx of [3, 10]) R_(X + cx, Y - 1, 3, 3, '#2a2a30'); if (!same(0, 1)) for (const cx of [3, 10]) R_(X + cx, Y + 14, 3, 2, '#2a2a30'); }   // 椅子
       }
-    } else if (k === 4) {                          // 床：床架＋有厚度的床墊；左邊是比較高的枕頭
+    } else if (k === FURN.BED) {                          // 床：床架＋有厚度的床墊；左邊是比較高的枕頭
       // 第 170 項：拿掉外面那一圈深色床架（第 168 項的黑色描邊就是外框，不然看起來有 2 像素粗）
       sh(Y + 14);
       R_(X, Y + 1, TILE, 9, Le ? '#e8e2d4' : '#4a6a9a');                                                   // 床墊頂面（左格是床單、右格是被子）
       R_(X, Y + 10, TILE, 4, Le ? '#b8b2a4' : '#3a5480');                                                  // 床墊的厚度（正面）
       if (Le) { R_(X + 3, Y + 2, 9, 6, '#f8f4ec'); R_(X + 3, Y + 7, 9, 1, '#c8c2b4'); }                    // 枕頭
       else R_(X, Y + 2, TILE, 1, '#5a7aaa');
-    } else if (k === 15) {                         // 沙發：高的靠背＋坐墊（有厚度）＋兩邊扶手
+    } else if (k === FURN.SOFA) {                         // 沙發：高的靠背＋坐墊（有厚度）＋兩邊扶手
       sh(Y + 14); R_(X, Y + 1, TILE, 6, '#4a2e3c'); R_(X, Y + 1, TILE, 1, '#6e4a5c');                       // 靠背
       R_(X, Y + 7, TILE, 4, '#7a5468'); R_(X, Y + 7, TILE, 1, '#8e6a7c'); R_(X, Y + 11, TILE, 3, '#5a3a4a');   // 坐墊頂面＋正面
       if (!Le && !Re) R_(X + 8, Y + 7, 1, 4, '#5a3a4a');
       if (Le) R_(X, Y + 3, 3, 11, '#3e2632'); if (Re) R_(X + 13, Y + 3, 3, 11, '#3e2632');                  // 扶手
-    } else if (k === 17) {                         // 浴缸：有厚度的白色邊緣，裡面的水比較低
+    } else if (k === FURN.BATHTUB) {                         // 浴缸：有厚度的白色邊緣，裡面的水比較低
       sh(Y + 14); R_(X, Y + 1, TILE, 13, '#e8ecee'); R_(X, Y + 11, TILE, 3, '#c0c4c6');
       R_(X + (Le ? 2 : 0), Y + 3, TILE - (Le ? 2 : 0) - (Re ? 2 : 0), 7, '#5a88a2'); R_(X + (Le ? 2 : 0), Y + 3, TILE - (Le ? 2 : 0) - (Re ? 2 : 0), 2, '#3e6a84');   // 水（上面有池壁的影子）
       R_(X + 5, Y + 7, 3, 1, '#9ac8e0'); if (Le) R_(X + 2, Y + 5, 1, 2, '#a8acae');
-    } else if (k === 7) {                          // 長椅（第 144 項）：比較高的椅背＋木條坐面＋鐵扶手、椅腳＋影子；有的木條斷了
+    } else if (k === FURN.BENCH) {                          // 長椅（第 144 項）：比較高的椅背＋木條坐面＋鐵扶手、椅腳＋影子；有的木條斷了
       const broken = (x * 7 + y * 3) % 5 === 0;
       R_(X, Y + 13, TILE, 2, 'rgba(0,0,0,.32)');
       R_(X, Y + 1, TILE, 5, '#4a3218'); for (const ry of [1, 3]) R_(X, Y + ry, TILE, 1, '#9a7040');      // 椅背（兩條木條）
@@ -1497,16 +1497,16 @@ function renderMapCanvas(M) {
       if (broken && Le) R_(X + 5, Y + 9, 4, 1, '#3a2614');
       R_(X, Y + 11, TILE, 1, '#3a2614');                                                                   // 坐面的前緣
       if (Le) { R_(X, Y + 1, 2, 13, '#2e2e32'); R_(X, Y + 1, 2, 1, '#6a6a70'); } if (Re) { R_(X + 14, Y + 1, 2, 13, '#2e2e32'); R_(X + 14, Y + 1, 2, 1, '#6a6a70'); }   // 鐵扶手、椅腳
-    } else if (k === 8) {                          // 溜滑梯（2x2）：左邊是梯子＋平台，右邊是斜斜的滑道
+    } else if (k === FURN.SLIDE) {                          // 溜滑梯（2x2）：左邊是梯子＋平台，右邊是斜斜的滑道
       const left = !same(-1, 0), top = !same(0, -1);
       if (!same(0, 1)) R_(X, Y + 14, TILE, 2, 'rgba(0,0,0,.3)');
       if (left) { R_(X + 3, Y + 1, 2, 14, '#5a5e66'); R_(X + 11, Y + 1, 2, 14, '#5a5e66'); for (let r = 3; r < 15; r += 3) R_(X + 3, Y + r, 10, 1, '#8a8e96'); if (top) { R_(X + 1, Y, 14, 4, '#c03a30'); R_(X + 1, Y, 14, 1, '#e05a4a'); } }
       else { R_(X + 1, Y + (top ? 2 : 0), 12, top ? 14 : 14, '#e0b040'); R_(X + 1, Y + (top ? 2 : 0), 2, 14, '#f0d070'); R_(X + 11, Y + (top ? 2 : 0), 2, 14, '#a8801e'); }
-    } else if (k === 9) {                          // 加油機：高的機身（頂面＋正面）、螢幕、油槍
+    } else if (k === FURN.GAS_PUMP) {                          // 加油機：高的機身（頂面＋正面）、螢幕、油槍
       R_(X + 2, Y + 14, 12, 2, 'rgba(0,0,0,.35)');
       R_(X + 3, Y, 10, 3, '#e0584a'); R_(X + 3, Y + 3, 10, 11, '#a82e24'); R_(X + 3, Y + 3, 10, 1, '#7a1e16');
       R_(X + 5, Y + 5, 6, 3, '#1e2228'); R_(X + 6, Y + 6, 4, 1, '#5ac8a0'); R_(X + 12, Y + 6, 2, 7, '#222'); R_(X + 5, Y + 10, 6, 2, '#5a1810');
-    } else if (k === 21) {                         // 圓形噴水池（3×3，第 144 項）：只在中間那格畫整個池子（其他 8 格不畫，不會互相蓋掉）
+    } else if (k === FURN.FOUNTAIN) {                         // 圓形噴水池（3×3，第 144 項）：只在中間那格畫整個池子（其他 8 格不畫，不會互相蓋掉）
       if (!(same(-1, 0) && same(1, 0) && same(0, -1) && same(0, 1))) return;
       const cx = X + 8, cy = Y + 8, E = (rx, ry, oy, col) => { g.fillStyle = col; g.beginPath(); g.ellipse(cx, cy + oy, rx, ry, 0, 0, 7); g.fill(); };
       E(24, 17, 6, 'rgba(0,0,0,.3)');                                                  // 影子
@@ -1520,8 +1520,8 @@ function renderMapCanvas(M) {
       R_(cx - 2, cy - 9, 4, 10, '#a8a8a2'); R_(cx - 2, cy - 9, 1, 10, '#d0d0ca');         // 柱子
       E(6, 2.5, -10, '#8a8a86'); E(5, 2, -11, '#5a9ad0');                              // 柱頂的小水盆
       px(cx + 6, cy + 4, '#e8f8ff'); px(cx - 9, cy - 2, '#e8f8ff');                    // 反光
-    } else if (k === 22) {                         // 池塘：深淺兩種藍綠色、岸邊有泥土和草、浮著幾片葉子（不能走、不擋視線、不擋子彈）
-      const pond = (dx, dy) => M.furn[(y + dy) * M.w + x + dx] === 22 && M.t[(y + dy) * M.w + x + dx] === T_FURN;
+    } else if (k === FURN.POND) {                         // 池塘：深淺兩種藍綠色、岸邊有泥土和草、浮著幾片葉子（不能走、不擋視線、不擋子彈）
+      const pond = (dx, dy) => M.furn[(y + dy) * M.w + x + dx] === FURN.POND && M.t[(y + dy) * M.w + x + dx] === T_FURN;
       R_(X, Y, TILE, TILE, '#2a5a5a');
       if (!pond(0, -1)) { R_(X, Y, TILE, 3, '#5a4a30'); R_(X, Y + 3, TILE, 2, '#1e4444'); }   // 北岸：泥土＋岸邊的陰影
       if (!pond(0, 1)) R_(X, Y + 13, TILE, 3, '#6a5a3a');
@@ -1529,26 +1529,26 @@ function renderMapCanvas(M) {
       R_(X + 4 + rnd(6), Y + 6 + rnd(5), 4, 1, '#4a8a8a');                              // 水面的淡淡反光
       if (Math.random() < .35) { R_(X + 3 + rnd(9), Y + 4 + rnd(8), 2, 2, '#5a8a3a'); }  // 浮葉
       if (!pond(0, -1)) for (let k2 = 0; k2 < 4; k2++) px(X + rnd(16), Y + 1, '#3e6a2e');   // 岸邊的小草
-    } else if (k === 6) {                          // 噴水池（舊的 2x2，第 144 項之後公園改用 3×3 的圓形噴水池）
+    } else if (k === FURN.FOUNTAIN_OLD) {                          // 噴水池（舊的 2x2，第 144 項之後公園改用 3×3 的圓形噴水池）
       R_(X, Y, TILE, TILE, '#8a8a86');
       R_(X + (same(-1, 0) ? 0 : 3), Y + (same(0, -1) ? 0 : 3), 13, 13, '#3a7ab0');
       if (same(-1, 0) && same(0, -1)) { R_(X, Y, 3, 3, '#b8b8b4'); }
       px(X + 6, Y + 6, '#8ac8f0');
-    } else if (k === 19) {                         // 停車場的花圃：水泥邊框、泥土、灌木和小花
+    } else if (k === FURN.PLANTER) {                         // 停車場的花圃：水泥邊框、泥土、灌木和小花
       R_(X, Y + 2, TILE, 13, '#7a7a74'); R_(X, Y + 2, TILE, 1, '#9a9a94'); R_(X, Y + 14, TILE, 1, '#4a4a46');
       R_(X + (same(-1, 0) ? 0 : 2), Y + 4, TILE - (same(-1, 0) ? 0 : 2) - (same(1, 0) ? 0 : 2), 9, '#4a3a28');
       R_(X + 3, Y + 4, 10, 8, '#2e5a32'); R_(X + 4, Y + 5, 5, 3, '#4a7e44');
       px(X + 11, Y + 6, '#f0d050'); px(X + 4, Y + 10, '#f2efe6'); px(X + 9, Y + 9, '#c8a0e8');
-    } else if (k === 20) {                         // 繳費機：灰色機身、小螢幕、投幣口
+    } else if (k === FURN.PAY_MACHINE) {                         // 繳費機：灰色機身、小螢幕、投幣口
       R_(X + 3, Y + 13, 10, 2, 'rgba(0,0,0,.35)');
       R_(X + 4, Y + 1, 8, 13, '#2a2c30'); R_(X + 5, Y + 2, 6, 11, '#6a7078'); R_(X + 5, Y + 2, 6, 1, '#8a9098');
       R_(X + 6, Y + 4, 4, 3, '#5ac8a0'); R_(X + 7, Y + 9, 2, 1, '#1a1a1a'); R_(X + 6, Y + 11, 4, 1, '#e0c050');
-    } else if (k === 12 || k === 13) {             // 拒馬、水泥護欄：跟著封鎖線的方向畫（橫的、直的、L 形轉角都接得起來；第 124 項）
-      const isB = (dx, dy) => { const j = (y + dy) * M.w + x + dx; return M.t[j] === T_FURN && (M.furn[j] === 12 || M.furn[j] === 13); };
+    } else if (k === FURN.BARRICADE || k === FURN.JERSEY) {             // 拒馬、水泥護欄：跟著封鎖線的方向畫（橫的、直的、L 形轉角都接得起來；第 124 項）
+      const isB = (dx, dy) => { const j = (y + dy) * M.w + x + dx; return M.t[j] === T_FURN && (M.furn[j] === FURN.BARRICADE || M.furn[j] === FURN.JERSEY); };
       let L = isB(-1, 0), Rt = isB(1, 0), U = isB(0, -1), D = isB(0, 1);
       if (!L && !Rt && !U && !D) { U = D = true; }                                    // 單獨一格：畫成直的
       if ((L || Rt) && !U && !D) { L = Rt = true; } else if ((U || D) && !L && !Rt) { U = D = true; }   // 直線就兩頭都畫滿
-      if (k === 13) {
+      if (k === FURN.JERSEY) {
         // 第 174 項：紐澤西護欄（下寬上窄的水泥塊，紅白斜條紋）——橫放：窄窄的頂面＋朝南的正面；直放：長條頂面＋左右斜側面，最南端看得到梯形的斷面
         const red = '#b8382a', wht = '#d8d8d0', stripe = (gx, gy) => ((gx + gy) & 7) < 4;   // 斜條紋（世界座標）
         const hb = (x0, w) => {                                              // 橫的一段（x0 起、寬 w）
@@ -1616,8 +1616,8 @@ function renderMapCanvas(M) {
       // 第 173 項：噴漆箭頭（指向最近的缺口）——水泥護欄直接噴在上面；拒馬綁一塊夾板再噴
       const ad = M.arrowDir ? M.arrowDir[y * M.w + x] : 0;
       if (ad) {
-        const cx = X + 8, cy = Y + 8, ink = k === 13 ? 'rgba(24,24,26,.9)' : '#c8281e';   // 水泥上用黑色噴漆（白色在淺色水泥上看不清楚）
-        if (k === 12) { R_(X + 4, Y + 4, 9, 9, '#3a2a18'); R_(X + 5, Y + 5, 7, 7, '#b0905e'); R_(X + 5, Y + 5, 7, 1, '#c8a878'); }   // 夾板
+        const cx = X + 8, cy = Y + 8, ink = k === FURN.JERSEY ? 'rgba(24,24,26,.9)' : '#c8281e';   // 水泥上用黑色噴漆（白色在淺色水泥上看不清楚）
+        if (k === FURN.BARRICADE) { R_(X + 4, Y + 4, 9, 9, '#3a2a18'); R_(X + 5, Y + 5, 7, 7, '#b0905e'); R_(X + 5, Y + 5, 7, 1, '#c8a878'); }   // 夾板
         const A = (dx, dy) => px(cx + dx, cy + dy, ink);
         // 箭頭：一根桿子（5 像素）＋尖端（往外 1 格）＋兩邊斜斜的箭頭翅膀
         const sgn = ad === 1 || ad === 3 ? -1 : 1, vert = ad <= 2;
@@ -1625,7 +1625,7 @@ function renderMapCanvas(M) {
         for (let u = -2; u <= 3; u++) B(u, 0);
         B(2, -1); B(2, 1); B(1, -2); B(1, 2);
       }
-    } else if (k === 10) {                         // 建材堆：疊起來的木板
+    } else if (k === FURN.LUMBER) {                         // 建材堆：疊起來的木板
       R_(X, Y + 13, TILE, 2, 'rgba(0,0,0,.35)');
       R_(X, Y + 4, TILE, 9, '#8a6a40'); R_(X, Y + 6, TILE, 1, '#6a4e2c'); R_(X, Y + 9, TILE, 1, '#6a4e2c');
       if (!same(-1, 0)) R_(X, Y + 4, 2, 9, '#b08a58');
@@ -1719,17 +1719,17 @@ function renderMapCanvas(M) {
       const isW = (dx, dy) => M.t[(y + dy) * M.w + x + dx] === T_WIN;
       winTile(g, X, Y, wallMat[i], isW(-1, 0) || isW(1, 0) || !(isW(0, -1) || isW(0, 1)) && (M.t[i - 1] === T_WALL || M.t[i + 1] === T_WALL), isW(-1, 0), isW(1, 0), isW(0, -1), isW(0, 1));
     }
-    if (v === T_STAIR && M.furn[i] === 38) {                              // 第 157 項：往地下室的樓梯（一樓這段往下走，越往北越暗）
+    if (v === T_STAIR && M.furn[i] === FURN.STAIR_TO_B1) {                              // 第 157 項：往地下室的樓梯（一樓這段往下走，越往北越暗）
       const bs = (M.basements || []).find(b => x >= b.up.well.c0 && x <= b.up.well.c0 + 4 && y >= b.up.well.r0 && y <= b.up.well.r0 + 3);
-      drawStairTile(g, X, Y, 38, bs ? y - bs.up.well.r0 - 1 : 0); continue;
+      drawStairTile(g, X, Y, FURN.STAIR_TO_B1, bs ? y - bs.up.well.r0 - 1 : 0); continue;
     }
-    if (v === T_WALL && M.furn[i] === 39) {                              // 第 167 項：往地下室那段（一樓走不到）＝粉刷的室內牆＋「B1 拘留區」指示牌（和一、二樓樓梯一樣）
+    if (v === T_WALL && M.furn[i] === FURN.STAIR_B1_WALL) {                              // 第 167 項：往地下室那段（一樓走不到）＝粉刷的室內牆＋「B1 拘留區」指示牌（和一、二樓樓梯一樣）
       const bs = (M.basements || []).find(b => x >= b.up.well.c0 && x <= b.up.well.c0 + 4 && y >= b.up.well.r0 && y <= b.up.well.r0 + 3);
       if (bs) { drawStairWall(g, X, Y, y - bs.up.well.r0 - 1, x - bs.up.well.c0, bs.host, 0, { sign: 'B1' }); continue; }
     }
-    if (v === T_FURN && M.furn[i] === 34) drawStairTile(g, X, Y, 34);   // 樓梯底部（舊的，現在改成牆）
+    if (v === T_FURN && M.furn[i] === FURN.STAIR_BOTTOM) drawStairTile(g, X, Y, FURN.STAIR_BOTTOM);   // 樓梯底部（舊的，現在改成牆）
     else if (v === T_FURN) { g = bctx; furnTile(X, Y, M.furn[i], x, y); g = mainG; }
-    if (v === T_WALL && M.furn[i] === 37) {                             // 一樓看到的第二段樓梯：粉刷的室內牆
+    if (v === T_WALL && M.furn[i] === FURN.STAIR_WALL_2) {                             // 一樓看到的第二段樓梯：粉刷的室內牆
       const wb = (M.buildings || []).find(b => b.up && b.up.well && x >= b.up.well.c0 && x <= b.up.well.c0 + 4 && y >= b.up.well.r0 && y <= b.up.well.r0 + 3);
       if (wb) { drawStairWall(g, X, Y, y - wb.up.well.r0 - 1, x - wb.up.well.c0, wb); continue; }
     }

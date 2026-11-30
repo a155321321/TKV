@@ -1518,7 +1518,7 @@ function drawMapWin() {
   for (const x of M.extracts) if (x.found) { g.fillStyle = x.hatch ? '#9be8ff' : '#6dff8f'; g.fillRect(x.x * s - 9, x.y * s - 9, 18, 18); g.fillStyle = '#000'; g.font = 'bold 15px sans-serif'; g.fillText(x.hatch ? '回' : '出', x.x * s - 7.5, x.y * s + 6); }   // 撤離點（「回」＝原路返回的地下室出口）
   // 第 173 項：看過的封鎖線（紅色虛線）、看過的缺口（綠色小圓點）；背包裡有「封鎖區手繪地圖」就全部標出來
   const all = player.bag.some(it => it && it.id === 'barmap');
-  if (!M.barTiles) { M.barTiles = []; for (let i = 0; i < M.w * M.h; i++) if (M.t[i] === T_FURN && (M.furn[i] === 12 || M.furn[i] === 13)) M.barTiles.push(i); }
+  if (!M.barTiles) { M.barTiles = []; for (let i = 0; i < M.w * M.h; i++) if (M.t[i] === T_FURN && (M.furn[i] === FURN.BARRICADE || M.furn[i] === FURN.JERSEY)) M.barTiles.push(i); }
   for (const i of M.barTiles) {
     if (!all && !(R.seenBar && R.seenBar.has(i))) continue;
     const tx = i % M.w, ty = i / M.w | 0; if ((tx + ty) % 2) continue;            // 隔一格畫一格 → 虛線
@@ -1539,7 +1539,7 @@ function drawMapWin() {
 // 第 173 項：記住看過的封鎖線、缺口（每 10 幀檢查一次：在視線距離內、沒被擋住）
 function updateSeenBarriers() {
   if (!M || !M.gapTracks || (FRAME % 10)) return;
-  if (!M.barTiles) { M.barTiles = []; for (let i = 0; i < M.w * M.h; i++) if (M.t[i] === T_FURN && (M.furn[i] === 12 || M.furn[i] === 13)) M.barTiles.push(i); }
+  if (!M.barTiles) { M.barTiles = []; for (let i = 0; i < M.w * M.h; i++) if (M.t[i] === T_FURN && (M.furn[i] === FURN.BARRICADE || M.furn[i] === FURN.JERSEY)) M.barTiles.push(i); }
   R.seenBar = R.seenBar || new Set(); R.seenGap = R.seenGap || new Set();
   const p = player, RANGE = 150; if (p.fl && p.fl.basement) return;
   const prevF = FLOOR; FLOOR = p.fl || null;
