@@ -306,6 +306,7 @@ TKV/
 | 4 | ✅ 完成 | 存檔加 `v`（目前第 2 版）＋ `MIGRATIONS` 升級表（`03_inventory_save.js`）；任務改用 id 記錄（`TASKS[].id`，舊存檔靠固定的 `TASK_ORDER_V1` 對照）；`MAPS[].id`、任務的 `map` 改填地圖 id；讀檔時拿掉不存在的物品並提示；升級前、讀檔失敗時自動備份到 `sdc_demo_v1_backup_v1`／`sdc_demo_v1_broken`；`writeSave` 改用 `onSaveFail` 通知介面。**沒做**：資料夾裡的 save.json 升級前不另外備份（瀏覽器裡的備份還在） |
 | 5 | ✅ 完成 | `handleAct` → 動作表 `ACTIONS`（`09_ui.js`，提早結束用 `return STOP`）；`upgrade`／`respec`／`claim` 補上條件檢查；新檔 `js/03b_quests.js` 集中任務規則（`questOnKill`、`questOnExtract`、`questCanClaim`、`questClaim`，以及 `countHome`／`takeHome`）；`finishRaid` 拆成 `settleRaid`＋`showRaidResult`；`draw()` 不再改狀態，改由主迴圈在畫完後呼叫 `updateRaidVisuals()`（電火花晚一幀出現，看不出差別）；撬牢門從 `05_maprender.js` 搬到 `06_raid.js` |
 | 6 | ✅ 完成 | 新檔 `js/02b_state.js`：集中宣告 `state`、`R`、`M`、`player`、`ui`、`FLOOR`、`keys`、`mouse`、`cam`，並寫明「誰可以改」；`withFloor(fl, fn)` 取代手動存回樓層（2 處）；`makeRaidState()` 讓出擊和靶場的 `R` 用同一份基本欄位（欄位和原本完全相同）；`isBag` 改看背包陣列上的標記（`markFixedSlots`，`newPlayer` 設定），不再偷看 `player`；出戰裝備的 `loadoutEmpty`／`loadoutFromPlayer`／`syncLoadout` 集中在 `03_inventory_save.js`。其他 18 處「設定 FLOOR 後直接使用」的寫法保留（它們本來就不需要換回） |
+| 7 | ✅ 完成（7-6 未做） | 7-1：`genMap` 分流（`MAP_GENERATORS`、`mapDefaults`）＋ `MAP_SPEC.md`；7-2／7-3：生成物件 `G`（`js/mapgen/ctx.js`），15 個建築／區域函式搬到 `js/mapgen/` 的 12 個檔案；7-4／7-5：主流程拆成地形（`town_organic`、`town_grid`、`forest`）＋ 12 個步驟（`placement`、`floors`、`finalize`），`genBuiltinMap` 只剩 30 行的流程。所有函式內容不改，只在開頭取出變數、結尾放回後面要用的變數；舊方格小鎮的 `makeLine` 用包裝函式在呼叫時補上 `extracts`、`sTile`。驗證：74 張地圖（小鎮 40、林場 30、舊方格小鎮 4）的完整資料和原版完全相同。7-6（拆 `renderMapCanvas`）沒做，等要改地圖外觀時再做 |
 
 ## 4. 階段總覽
 

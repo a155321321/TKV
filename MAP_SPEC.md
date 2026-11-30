@@ -67,10 +67,61 @@
 
 ---
 
-## 4. 可以共用的工具
+## 4. 小鎮、林場的產生流程（第 7 步拆分後）
 
-（7-2～7-5 拆完後，這一節會列出拆出來的共用工具：蓋建築、放容器、放守衛、找路、放撤離點、二樓與地下室……）
+`js/04_mapgen.js` 的 `genBuiltinMap` 是一份「食譜」，依序呼叫：
 
+| 步驟 | 檔案 | 內容 |
+|---|---|---|
+| `newGenCtx(mapId)` | `js/mapgen/ctx.js` | 建立空地圖（`t`、`zone`、`furn`……）和共用小工具，全部放在生成物件 `G` |
+| 地形與建築 | `town_organic.js`（新小鎮）、`town_grid.js`（`?grid` 舊小鎮）、`forest.js`（林場） | 路網、大型建築、民房、樹林、營地 |
+| `placeContainers` | `placement.js` | 民房、小木屋裡的容器；戶外散落的木箱 |
+| `placeSpawn` | `placement.js` | 選出生點，清出空地 |
+| `placeCheckpoints` | `placement.js` | 小鎮邊界的檢查站 |
+| `placeExtracts` | `placement.js` | 2 個撤離點 |
+| `placeBarriers` | `placement.js` | 封鎖線（舊小鎮用 `makeLine`、新小鎮用找路的方式） |
+| `placeVehicles` | `placement.js` | 公車、貨車、路外的車 |
+| `clearAndConnect` | `placement.js` | 清空撤離點周圍、大樹／灌木、保證走得到 |
+| `placeHatchSupply` | `placement.js` | 地下室出口、補給箱、過濾守衛 |
+| `addWindows` | `floors.js` | 一樓窗戶 |
+| `addUpperFloors` | `floors.js` | 二樓、樓梯間、警察局地下室 |
+| `collectTrees` | `finalize.js` | 大樹清單 |
+| `finalCheck` | `finalize.js` | 每棟建築至少一個門走得到、每個箱子拿得到 |
+
+各種建築、區域（在地形步驟裡被呼叫）：
+
+| 檔案 | 函式 |
+|---|---|
+| `bld_market.js` | `makeMarket` 超市 |
+| `bld_office.js` | `makeOffice`、`officeWing` 辦公室 |
+| `bld_police.js` | `makePolice` 警察局 |
+| `bld_warehouse.js` | `makeWarehouse` 廢棄大倉庫 |
+| `bld_gasstation.js` | `makeGasStation` 加油站 |
+| `bld_house.js` | `furnishHouse` 民房家具、`furnishCabin` 小木屋家具 |
+| `areas_park.js` | `makePark`、`parkGates` 公園與入口 |
+| `areas_parking.js` | `makeParkingLot` 大停車場 |
+| `areas_construction.js` | `makeConstruction` 工地 |
+| `areas_garden.js` | `makeGarden` 菜園 |
+| `areas_lot.js` | `makeLot` 空地 |
+
+**修改某種建築**：直接改對應的檔案。函式開頭的 `const { ... } = G;` 列出它用到的共用變數；如果改的時候用到新的共用變數（例如 `lamps`），要把名字加進這一行。
+
+**流程中途產生的資料**（例如出生點 `spawn`、`sTile`，撤離點 `extracts`）：產生它的步驟在結尾用 `Object.assign(G, {...})` 放回 `G`，後面的步驟再從 `G` 取出。
+
+## 5. 新地圖可以共用的工具
+
+用 `const G = newGenCtx(mapId);` 建一個生成物件，就能用小鎮的所有小工具（新地圖的大小由 `MAPS` 的 theme 決定：`town` 是 124×124，其他是 104×104；要別的大小可以自己建陣列）：
+
+- `G.building(x, y, w, h, type)`：蓋一棟建築（外牆、地板、門）
+- `G.putFurn(x, y, w, h, FURN.xxx)`、`G.furnIf(...)`：放家具（`furnIf` 會先檢查放不放得下）
+- `G.addContainer(kind, tx, ty)`：放一個容器（自動產生內容）
+- `G.guard(type, x0, y0, w, h)`：在範圍內找一格放固定守衛
+- `G.putCar(x, y, dir)`：放一台廢棄車
+- `G.makeMarket(...)`、`G.makePolice(...)` 等：直接蓋一整棟現成的建築
 - `carvePath(t, W, H, a, b, furn)`：保證從 a 走得到 b（必要時砍樹、拆拒馬）
 - `rollLoot(kind)`：依 `LOOT` 掉落表產生容器內容
 - `solidMove(v)`、`solidSight(v)`：某種地形擋不擋路、擋不擋視線
+
+## 6. 檢查地圖有沒有改壞（給開發用）
+
+`.claude/test_mapgen.js`（不在版本紀錄裡）可以用固定亂數產生多張地圖並算出指紋。**只在「重構、不改生成規則」時有用**；刻意修改生成規則後，指紋本來就會不同，要重新存基準。
