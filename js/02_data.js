@@ -269,14 +269,14 @@ const CONTAINER_NAME = { crate: '木箱', cabinet: '櫃子', safe: '保險箱', 
   shelf: '貨架上的箱子', register: '收銀台', desk: '辦公桌', filing: '檔案櫃', fridge: '冰箱', milcrate: '軍用物資箱', cargo: '貨車貨櫃',
   toolbox: '工具箱', wcrate: '倉庫木箱', gunlocker: '槍械櫃', evidence: '證物箱', locker: '個人置物櫃' };
 
-// 野外地圖
+// 野外地圖（id：給任務等資料指定地圖用的名稱，第 4 步；已經用到的 id 不要改）
 const MAPS = [
   // 地圖改成正方形、面積變大（小鎮約 +45%、林場約 +30%）→ 遊蕩的怪物、時間跟著增加
-  { name: '廢棄小鎮', desc: '房屋多、敵人較少。適合新手熟悉操作。可以從地下室出口原路返回。', theme: 'town',
+  { id: 'town', name: '廢棄小鎮', desc: '房屋多、敵人較少。適合新手熟悉操作。可以從地下室出口原路返回。', theme: 'town',
     enemies: { raider: 13, dog: 7 } },   // 另外超市、辦公室、公園、加油站、二樓還有固定守衛
-  { name: '北方林場', desc: '樹林擋住視線。中央營地有巨型晶殼獸和保險箱。', theme: 'forest',
+  { id: 'forest', name: '北方林場', desc: '樹林擋住視線。中央營地有巨型晶殼獸和保險箱。', theme: 'forest',
     enemies: { raider: 13, dog: 12 } },
-  { name: '？？？', desc: '尚未開放（第三張地圖）', locked: true },
+  { id: 'map3', name: '？？？', desc: '尚未開放（第三張地圖）', locked: true },
 ];
 
 // 商店：[物品, 數量, 價格, 需要的工作台等級]
@@ -296,15 +296,17 @@ const FACILITIES = {
 
 // 任務鏈：一次一個，全部完成就能逃離這個地區
 // type：extract 撤離次數 / kill 擊殺 / deliver 交付物品
+// id：存檔用的名稱（第 4 步）。存檔記的是 id，所以可以在中間插入新任務；**已經發布的任務 id 不要改**
+// map：限定地圖（填 MAPS 的 id）
 const TASKS = [
   // killExtract：累積消滅 n 隻怪物（任何地圖、可以分好幾場；死掉的那場打的也算），達成後再成功撤離一次
-  { name: '初次獵殺', desc: '消滅 10 隻怪物（任何地圖，可以分好幾場累積），然後活著撤離一次。', type: 'killExtract', n: 10, reward: { money: 300 } },
-  { name: '物資收集', desc: '藏身處的存糧不夠了。交付罐頭和繃帶。', type: 'deliver', items: [['can', 3], ['bandage', 2]], reward: { money: 400 } },
-  { name: '清除威脅', desc: '野外的跳跳凝膠越來越多。消滅 4 隻跳跳凝膠（任何地圖）。', type: 'kill', target: 'dog', n: 4, reward: { money: 500 } },
-  { name: '零件需求', desc: '要修理發電機。交付機械零件和電池。', type: 'deliver', items: [['parts', 3], ['battery', 2]], reward: { money: 600 } },
-  { name: '營地偵查', desc: '在北方林場消滅 1 隻巨型晶殼獸。', type: 'kill', target: 'heavy', map: 1, n: 1, reward: { money: 800, items: [['ammo_r', 60]] } },
-  { name: '失落的無線電', desc: '北方林場營地中央的保險箱裡有一台軍用無線電。把它帶回來。', type: 'deliver', items: [['radio', 1]], reward: { money: 500 } },
-  { name: '呼叫撤離直升機', desc: '修好無線電就能呼叫直升機，逃離這個地區！需要加密硬碟、電池和一根金條（付給飛行員）。', type: 'deliver', items: [['drive', 1], ['battery', 4], ['gold', 1]], final: true },
+  { id: 'first_hunt', name: '初次獵殺', desc: '消滅 10 隻怪物（任何地圖，可以分好幾場累積），然後活著撤離一次。', type: 'killExtract', n: 10, reward: { money: 300 } },
+  { id: 'supplies', name: '物資收集', desc: '藏身處的存糧不夠了。交付罐頭和繃帶。', type: 'deliver', items: [['can', 3], ['bandage', 2]], reward: { money: 400 } },
+  { id: 'clear_dogs', name: '清除威脅', desc: '野外的跳跳凝膠越來越多。消滅 4 隻跳跳凝膠（任何地圖）。', type: 'kill', target: 'dog', n: 4, reward: { money: 500 } },
+  { id: 'parts', name: '零件需求', desc: '要修理發電機。交付機械零件和電池。', type: 'deliver', items: [['parts', 3], ['battery', 2]], reward: { money: 600 } },
+  { id: 'scout_camp', name: '營地偵查', desc: '在北方林場消滅 1 隻巨型晶殼獸。', type: 'kill', target: 'heavy', map: 'forest', n: 1, reward: { money: 800, items: [['ammo_r', 60]] } },
+  { id: 'lost_radio', name: '失落的無線電', desc: '北方林場營地中央的保險箱裡有一台軍用無線電。把它帶回來。', type: 'deliver', items: [['radio', 1]], reward: { money: 500 } },
+  { id: 'call_heli', name: '呼叫撤離直升機', desc: '修好無線電就能呼叫直升機，逃離這個地區！需要加密硬碟、電池和一根金條（付給飛行員）。', type: 'deliver', items: [['drive', 1], ['battery', 4], ['gold', 1]], final: true },
 ];
-const curTask = () => TASKS[save.task.idx];
+const curTask = () => TASKS.find(t => t.id === save.task.id);   // 目前的任務（全部完成時是 undefined）
 

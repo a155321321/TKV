@@ -481,7 +481,7 @@ function killEnemy(e) {
   if (tk && tk.type === 'killExtract' && save.task.prog < tk.n) {
     save.task.prog++; toast(save.task.prog >= tk.n ? `任務「${tk.name}」擊殺完成！活著撤離就完成任務` : `任務「${tk.name}」擊殺 ${save.task.prog}/${tk.n}`);
   }
-  if (tk && tk.type === 'kill' && tk.target === e.type && (tk.map === undefined || tk.map === R.mapId) && save.task.prog < tk.n) {
+  if (tk && tk.type === 'kill' && tk.target === e.type && (tk.map === undefined || tk.map === MAPS[R.mapId].id) && save.task.prog < tk.n) {
     save.task.prog++; toast(`任務「${tk.name}」進度 ${save.task.prog}/${tk.n}`);
   }
   // 怪物碎掉後留下一攤黏液／晶體殘骸，可以搜：晶核碎片＋被牠吞下去的東西（怪物不會掉槍）

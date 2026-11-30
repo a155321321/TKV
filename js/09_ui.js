@@ -15,6 +15,7 @@ function showScreen(name) {
   closeWindows();
   if (name === 'hideout') enterHideout();
 }
+onSaveFail = () => toast('⚠️ 寫入 save.json 失敗（存在瀏覽器裡的備份還在）');   // 存檔寫入資料夾失敗時跳提示（第 4 步：從 writeSave 搬過來）
 function toast(msg) {
   const d = document.createElement('div'); d.className = 'toast'; d.textContent = msg;
   $('toasts').appendChild(d); setTimeout(() => d.remove(), 3000);
@@ -238,8 +239,8 @@ function renderPrinter() {
 // --- 中央：CRT 螢幕（任務） ---
 function renderCRT() {
   const tk = curTask();
-  const list = TASKS.map((t, i) => i < save.task.idx ? `<div class="dim">[完成] ${t.name}</div>`
-    : i === save.task.idx ? `<div><b>[進行] ${t.name}</b></div>` : `<div class="dim">[鎖定] ？？？？</div>`).join('');
+  const list = TASKS.map((t, i) => i < taskIndex() ? `<div class="dim">[完成] ${t.name}</div>`
+    : i === taskIndex() ? `<div><b>[進行] ${t.name}</b></div>` : `<div class="dim">[鎖定] ？？？？</div>`).join('');
   let detail;
   if (!tk) detail = `<div>&gt; 所有任務已完成。你已經逃離了這個地區。</div>`;
   else {
@@ -252,7 +253,7 @@ function renderCRT() {
       can = save.task.prog >= tk.n && !!save.task.ext;
     } else { cond = `<div>  - 進度 ${save.task.prog}/${tk.n} ${save.task.prog >= tk.n ? '[OK]' : ''}</div>`; can = save.task.prog >= tk.n; }
     const rw = tk.final ? '逃離地區（通關）' : [tk.reward.money ? '$' + tk.reward.money : '', ...(tk.reward.items || []).map(([id, n]) => `${ITEMS[id].name} ×${n}`)].filter(Boolean).join('、');
-    detail = `<div>&gt; 任務 ${save.task.idx + 1}/${TASKS.length}：<b>${tk.name}</b></div><div style="margin:4px 0">${tk.desc}</div>${cond}
+    detail = `<div>&gt; 任務 ${taskIndex() + 1}/${TASKS.length}：<b>${tk.name}</b></div><div style="margin:4px 0">${tk.desc}</div>${cond}
       <div class="dim" style="margin-top:4px">獎勵：${rw}${tk.type === 'deliver' ? '　（倉庫＋背包的物品都算）' : ''}</div>
       <button data-act="claim" ${can ? '' : 'disabled'} style="margin-top:8px">${tk.type === 'deliver' ? '&gt; 交付物品' : '&gt; 領取獎勵'}</button>`;
   }
@@ -485,7 +486,7 @@ function handleAct(act, el) {
   else if (act === 'claim') {
     const tk = curTask();
     if (tk.type === 'deliver') for (const [id, n] of tk.items) takeHome(id, n);
-    save.task.idx++; save.task.prog = 0; save.task.ext = false; beep(1000, .2, .08, 'sine');
+    save.task.id = nextTaskId(); save.task.prog = 0; save.task.ext = false; beep(1000, .2, .08, 'sine');
     if (tk.final) { save.won = true; syncLoadout(); writeSave(); showVictory(); return; }
     save.money += tk.reward.money || 0;
     for (const [id, n] of tk.reward.items || []) addItem(save.stash, makeItem(id, n));
