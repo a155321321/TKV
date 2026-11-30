@@ -149,7 +149,36 @@ const RW = 3, ROAD_PX = 12 + RW, ROAD_PY = 10 + RW;
 // 第 182 項：小鎮用新的生成（先放建築、再依交通需要拉路）；網址加上 ?grid 就改回舊的方格生成（比較用）
 const ORGANIC = !/[?&]grid\b/.test(location.search);
 const isRoadCol = x => (x - 2) % ROAD_PX >= 12, isRoadRow = y => (y - 2) % ROAD_PY >= 10;   // 這一行／列是不是直向／橫向馬路
+
+// ===== 地圖產生的分流（第 7 步）=====
+// 每一種地圖（MAPS 裡的 theme）由一個「產生函式」負責：輸入 mapId，回傳地圖資料 M（要有哪些欄位見 MAP_SPEC.md）。
+// 新地圖：在 MAPS 加一筆、取一個新的 theme，寫一個產生函式（建議放在 js/mapgen/ 裡自己的檔案），然後登記：
+//   MAP_GENERATORS.新theme = mapId => { ...; return M; };
+// 新地圖只需要提供「必要」的欄位，其他欄位會由 mapDefaults 補上空的預設值；沒有自己畫外觀（M.canvas）的話，用林場的畫法畫。
+const MAP_GENERATORS = {};
 function genMap(mapId) {
+  const gen = MAP_GENERATORS[MAPS[mapId].theme];
+  if (!gen) return genBuiltinMap(mapId);                     // 小鎮、林場（還沒登記的舊流程）
+  const M = gen(mapId);
+  mapDefaults(M, MAPS[mapId].theme);
+  if (!M.canvas) M.canvas = renderMapCanvas(M);
+  return M;
+}
+// 地圖資料的預設值：遊戲其他部分會讀這些欄位，新地圖沒提供的就補上「空的」
+function mapDefaults(M, theme) {
+  const N = M.w * M.h;
+  const def = (k, v) => { if (M[k] === undefined) M[k] = v; };
+  def('theme', theme);
+  def('zone', new Uint8Array(N)); def('fst', new Uint8Array(N).fill(255)); def('furn', new Uint8Array(N));
+  def('tapeLv', new Uint8Array(N)); def('arrowDir', new Uint8Array(N));
+  def('doors', new Set()); def('camp', null); def('hatch', null);
+  for (const k of ['buildings', 'basements', 'lamps', 'guards', 'cars', 'trees', 'parkLots', 'bigCars', 'tracks', 'fountains', 'yards', 'policeArea',
+                   'gapTracks', 'workLights', 'fieldPaths', 'roadLines', 'barLines', 'uturns', 'parkGates']) def(k, []);
+  def('organic', false);
+  return M;
+}
+// 小鎮、林場的產生流程（原本的 genMap，內容沒改）
+function genBuiltinMap(mapId) {
   const theme = MAPS[mapId].theme;
   // 小鎮：10 欄 × 5 列的街區（每個街區 12 格＋馬路 2 格 → 寬 10×14+4 = 144 格，比原本 7 欄寬 41%）
   const COLS = 8;
