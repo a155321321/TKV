@@ -22,7 +22,10 @@ function label(it) {
 }
 // ---- 背包的格子是「固定位置」：拿走一個道具，那一格就空著（null），後面的不會往前補 ----
 // 其他清單（倉庫、容器）還是自動往前排
-const isBag = list => !!(player && list === player.bag);
+// 第 6 步：哪個清單是「背包」改看清單本身的標記（角色建立時由 newPlayer 加上），不再偷看全域的 player
+// 標記不會存進存檔（JSON 不會存這種隱藏屬性）
+const markFixedSlots = list => { Object.defineProperty(list, 'fixedSlots', { value: true, configurable: true }); return list; };
+const isBag = list => !!(list && list.fixedSlots);
 const used = list => list.reduce((s, it) => s + (it ? 1 : 0), 0);          // 用了幾格
 function trimBag(list) { while (list.length && !list[list.length - 1]) list.pop(); }   // 最後面的空格不用記
 function bagFree(list, cap) { for (let i = 0; i < cap; i++) if (!list[i]) return i; return -1; }   // 第一個空格（沒有就 -1）
@@ -115,6 +118,15 @@ function fixSave(s) {
   sanitizeItems(s);
   return s;
 }
+// ---- 出戰裝備（save.loadout）和角色身上的裝備（第 6 步集中在這裡）----
+// 裝備欄位：weapons 武器×2、pack 背包、throwSel 選擇的投擲物（物品 id）、med 醫療欄、bag 背包格子
+// 新增一個裝備欄時，要改：這裡的 3 個函式、newPlayer（06_raid.js）、newSave，並在 MIGRATIONS 加一條讓舊存檔補上這個欄位
+// 空的出戰裝備（出擊時裝備已經「帶出門」；死亡時全部遺失，只記得選過哪種投擲物）
+function loadoutEmpty(throwSel = null) { return { weapons: [null, null], pack: null, throwSel, med: null, bag: [] }; }
+// 把角色身上的裝備整份變成出戰裝備（成功撤離時）
+function loadoutFromPlayer(p) { return { weapons: [p.weapons[0], p.weapons[1]], pack: p.pack, throwSel: p.throwSel, med: p.med, bag: p.bag }; }
+// 在藏身處：武器、背包格子和存檔共用同一個陣列（改了就會跟著變）；背包、投擲物、醫療欄是單一個值，改了之後要用這個寫回存檔
+function syncLoadout() { save.loadout.pack = player.pack; save.loadout.throwSel = player.throwSel; save.loadout.med = player.med; }
 // 拿掉存檔裡「遊戲裡已經沒有」的物品（例如之後改了物品的 id 或刪掉某個物品），避免整個遊戲因為一個物品壞掉
 function sanitizeItems(s) {
   const lost = [];

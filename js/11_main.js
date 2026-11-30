@@ -1,6 +1,6 @@
 'use strict';
 // ===== 9. 輸入與主迴圈 =====
-const keys = {}, mouse = { x: VW / 2, y: VH / 2, down: false, fresh: false };
+// （keys、mouse 的宣告在第 6 步搬到 02b_state.js）
 addEventListener('keydown', e => {
   if (state !== 'raid' && state !== 'hideout') return;
   if (['Tab', 'Space'].includes(e.code)) e.preventDefault();

@@ -1,13 +1,6 @@
 'use strict';
 // ===== 5. 出擊（戰鬥）的邏輯 =====
-let state = 'hideout';        // 目前在哪個畫面：hideout 藏身處 / raid 出擊中 / result 結算
-let R = null, M = null, player = null;
-// 目前打開的介面：loot 野外容器、bag 野外背包、map 地圖、panel 藏身處設備、view 藏身處背包
-const ui = { loot: null, bag: false, map: false, panel: null, view: false };
-
-// 「現在在哪一層」：null＝地面（一樓），或某一棟有二樓的建築（在它的二樓）
-// 移動、視線、子彈碰撞都會看這個：在二樓時，建築範圍內用二樓的格局，範圍外是半空中（走不出去，但看得到、打得到）
-let FLOOR = null;
+// （state、R、M、player、ui、FLOOR 的宣告在第 6 步搬到 02b_state.js）
 const inPoliceArea = (px, py) => (M.policeArea || []).some(([a, b, c, d]) => px >= a * TILE && px <= (c + 1) * TILE && py >= b * TILE && py <= (d + 1) * TILE);
 function tileAt(px, py) { return tileT(Math.floor(px / TILE), Math.floor(py / TILE)); }
 function tileT(tx, ty) {
@@ -99,7 +92,7 @@ function newPlayer(L, weapons, x, y) {
   const maxStam = 150 + save.fac.gym * 25;                  // 健身器材增加耐力上限
   // r：碰撞半徑（角色圖放大 1.5 倍後，5 → 6）
   return { x, y, r: 6, hp: maxhp, maxhp, weapons, cur: weapons[0] ? 0 : (weapons[1] ? 1 : 0),
-           pack: L.pack, throwSel: L.throwSel, med: L.med, bag: L.bag, cd: 0, reloadT: 0, reloadTotal: 1, healT: 0, aim: 0, moving: false, sprint: false,
+           pack: L.pack, throwSel: L.throwSel, med: L.med, bag: markFixedSlots(L.bag), cd: 0, reloadT: 0, reloadTotal: 1, healT: 0, aim: 0, moving: false, sprint: false,
            stam: maxStam, maxStam, stamRegen: 36 * (1 + save.fac.gym * .25), exhausted: false, restT: 0,   // 耐力（每秒回 36）
            rollT: 0, rollDx: 0, rollDy: 0, throwCd: 0,
            ads: false, adsK: 0, recoil: 0,     // 瞄準：有沒有在瞄、瞄到幾成（0~1）、後座力累積多少
@@ -118,12 +111,10 @@ function startRaid(mapId) {
     player.intro = { y0: M.spawn.y - dir * 16, y1: M.spawn.y, t: 0 };
     player.y = player.intro.y0; player.aim = dir * Math.PI / 2;
   }
-  save.loadout = { weapons: [null, null], bag: [], pack: null, throwSel: null, med: null };   // 裝備已經「帶出門」了：中途關掉網頁就算死亡
+  save.loadout = loadoutEmpty();   // 裝備已經「帶出門」了：中途關掉網頁就算死亡
   save.raids++; writeSave();
-  R = { mapId, bullets: [], enemies: [], particles: [], decals: [], extT: 0, kills: 0,
-        shake: 0, hurt: 0, startTime: performance.now(),
-        throws: [], peels: [], floats: [], flash: 0, xp: 0,     // 投擲物、香蕉皮、飄字、閃光、這場拿到的經驗
-        drops: [] };                                            // 丟在地上的道具（漂浮的小圖示）
+  R = makeRaidState({ mapId, extT: 0, kills: 0, startTime: performance.now(),   // 共用的欄位（子彈、敵人、粒子、投擲物、香蕉皮、飄字、閃光、經驗……）見 02b_state.js
+                      drops: [] });                                            // 丟在地上的道具（漂浮的小圖示）
   for (const [type, n] of Object.entries(MAPS[mapId].enemies)) {
     // 遊蕩的吐彈凝膠：6 成是低階（小吐彈凝膠，出生在屋外）、4 成是高階（任何地方）
     const low = type === 'raider' ? Math.round(n * .6) : 0;
@@ -1089,7 +1080,7 @@ function updateDown(dt) {
   const wdt = D.t < .4 ? dt * .3 : dt;                      // 慢動作
   if (D.t < .45 && D.moved < 7) {                            // 踉蹌：往被打的反方向退幾步
     const s = Math.min(7 - D.moved, 26 * wdt); D.moved += s;
-    FLOOR = p.fl || null; moveEnt(p, Math.cos(D.dir) * s, Math.sin(D.dir) * s); FLOOR = null;
+    withFloor(p.fl, () => moveEnt(p, Math.cos(D.dir) * s, Math.sin(D.dir) * s));
   }
   for (const q of R.particles) { q.x += q.vx * wdt; q.y += q.vy * wdt; q.life -= wdt; }
   R.particles = R.particles.filter(q => q.life > 0);
@@ -1161,10 +1152,10 @@ function settleRaid(ok) {
   if (ok) {
     // 帶回來的金幣：從背包拿出來，存進錢包（1 枚＝$1）
     coinsHome = countOf(p.bag, 'coin'); takeFrom(p.bag, 'coin', coinsHome); save.money += coinsHome;
-    save.loadout = { weapons: [p.weapons[0], p.weapons[1]], pack: p.pack, throwSel: p.throwSel, med: p.med, bag: p.bag }; save.extracts++;
+    save.loadout = loadoutFromPlayer(p); save.extracts++;
     questOnExtract();                                       // 任務進度（03b_quests.js）
   }
-  else { save.loadout = { weapons: [null, null], pack: null, throwSel: p.throwSel, med: null, bag: [] }; wakeAtBed = true; }
+  else { save.loadout = loadoutEmpty(p.throwSel); wakeAtBed = true; }
   // 經驗值：撤離成功 +120；死亡只保留這場的一半
   const lvBefore = levelInfo(save.xp).lv;
   const gainXP = ok ? R.xp + 120 : Math.floor(R.xp / 2);

@@ -2,7 +2,7 @@
 // ===== 6. 畫圖 =====
 const cv = $('game'), ctx = cv.getContext('2d');
 ctx.imageSmoothingEnabled = false;
-const cam = { x: 0, y: 0 };
+// （cam 的宣告在第 6 步搬到 02b_state.js）
 
 // 人物（約 13×20 像素，比原本大 1.5 倍）：深色外框＋腳下影子，在任何地板上都看得清楚
 // o.ol：外框顏色（玩家和每種敵人不一樣）；o.hat：頭頂（頭髮／頭巾／頭盔）的顏色；o.helmet：整個頭頂都蓋住（重裝）
@@ -1546,18 +1546,18 @@ function updateSeenBarriers() {
   if (!M.barTiles) { M.barTiles = []; for (let i = 0; i < M.w * M.h; i++) if (M.t[i] === T_FURN && (M.furn[i] === FURN.BARRICADE || M.furn[i] === FURN.JERSEY)) M.barTiles.push(i); }
   R.seenBar = R.seenBar || new Set(); R.seenGap = R.seenGap || new Set();
   const p = player, RANGE = 150; if (p.fl && p.fl.basement) return;
-  const prevF = FLOOR; FLOOR = p.fl || null;
-  for (const i of M.barTiles) {
-    if (R.seenBar.has(i)) continue;
-    const x = (i % M.w) * TILE + 8, y = (i / M.w | 0) * TILE + 8;
-    if (Math.abs(x - p.x) > RANGE || Math.abs(y - p.y) > RANGE || Math.hypot(x - p.x, y - p.y) > RANGE) continue;
-    if (los(p.x, p.y, x, y)) R.seenBar.add(i);
-  }
-  M.gapTracks.forEach((gp, k) => {
-    if (R.seenGap.has(k)) return;
-    const a = (gp.a0 + gp.n / 2) * TILE, c = (gp.c0 + RW / 2) * TILE, x = gp.V ? c : a, y = gp.V ? a : c;
-    if (Math.hypot(x - p.x, y - p.y) < RANGE && los(p.x, p.y, x, y)) R.seenGap.add(k);
+  withFloor(p.fl, () => {                                  // 從玩家所在的樓層看
+    for (const i of M.barTiles) {
+      if (R.seenBar.has(i)) continue;
+      const x = (i % M.w) * TILE + 8, y = (i / M.w | 0) * TILE + 8;
+      if (Math.abs(x - p.x) > RANGE || Math.abs(y - p.y) > RANGE || Math.hypot(x - p.x, y - p.y) > RANGE) continue;
+      if (los(p.x, p.y, x, y)) R.seenBar.add(i);
+    }
+    M.gapTracks.forEach((gp, k) => {
+      if (R.seenGap.has(k)) return;
+      const a = (gp.a0 + gp.n / 2) * TILE, c = (gp.c0 + RW / 2) * TILE, x = gp.V ? c : a, y = gp.V ? a : c;
+      if (Math.hypot(x - p.x, y - p.y) < RANGE && los(p.x, p.y, x, y)) R.seenGap.add(k);
+    });
   });
-  FLOOR = prevF;
 }
 

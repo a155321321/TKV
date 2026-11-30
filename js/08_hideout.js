@@ -137,9 +137,8 @@ function enterHideout() {
   player = newPlayer(L, L.weapons, HOME.spawn.x, HOME.spawn.y);   // 武器欄直接用存檔裡的陣列
   player.aim = Math.PI;
   // 靶場用的「戰鬥狀態」：和出擊共用同一套子彈、投擲物、特效；free = 不消耗子彈
-  R = { bullets: [], particles: [], decals: [], floats: [], throws: [], peels: [], flash: 0, shake: 0, hurt: 0, xp: 0,
-        free: true, dmgLog: [], wasIn: false, magSnap: [], lastHit: 0,
-        enemies: [makeTarget(56, 60), makeTarget(56, 112), makeTarget(56, 164), makeTarget(120, 112, true)] };
+  R = makeRaidState({ free: true, dmgLog: [], wasIn: false, magSnap: [], lastHit: 0,   // 共用的欄位見 02b_state.js
+        enemies: [makeTarget(56, 60), makeTarget(56, 112), makeTarget(56, 164), makeTarget(120, 112, true)] });
 }
 // 靶：不會壞、不會動（moving 的會上下來回移動）
 function makeTarget(x, y, moving) {
@@ -164,8 +163,7 @@ function rangeDPS() {
   const span = Math.max(1, now - recent[0].t);
   return recent.reduce((s, h) => s + h.d, 0) / span;
 }
-// 背包、投擲物、醫療欄是單一個值（不是陣列），在藏身處改了之後要寫回存檔
-function syncLoadout() { save.loadout.pack = player.pack; save.loadout.throwSel = player.throwSel; save.loadout.med = player.med; }
+// （syncLoadout 在第 6 步搬到 03_inventory_save.js，和其他出戰裝備的函式放在一起）
 function nearestStation() {
   let best = null, bd = Infinity;
   for (const s of STATIONS) { const d = dist(s, player); if (d < (s.r || 26) && d < bd) { bd = d; best = s; } }
