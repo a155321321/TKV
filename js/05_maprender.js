@@ -1425,13 +1425,122 @@ function renderMapCanvas(M) {
       R_(X + 5, Y + 1, 6, 7, '#8a6a3a'); R_(X + 5, Y + 3, 6, 1, '#c8a850');
       R_(X + 1, Y + 2, 2, 3, '#d8c070'); R_(X + 13, Y + 2, 2, 3, '#d8c070');                   // 手上露出來的稻草
       R_(X + 6, Y - 5, 4, 4, '#d8c890'); R_(X + 4, Y - 7, 8, 2, '#3a3028'); R_(X + 6, Y - 9, 4, 2, '#3a3028');   // 頭＋帽子
-    } else if (k === FURN.TENT) {                         // 帳篷（2 格）：三角形的帆布＋門簾，有的破了洞
-      const L1 = !same(-1, 0), col = ['#5a6a3a', '#3a5a7a', '#8a5a2a'][(x * 3 + y) % 3];
-      R_(X, Y + 13, TILE, 2, 'rgba(0,0,0,.3)');
-      for (let r = 0; r < 12; r++) { const half = L1 ? Math.min(16, 4 + r) : 16; R_(L1 ? X + 16 - half : X, Y + 2 + r, half, 1, r < 2 ? shade(col, .25) : col); }
-      R_(L1 ? X + 14 : X, Y + 2, 2, 12, shade(col, -.3));                                    // 帳篷的脊
-      if (!L1) { R_(X + 4, Y + 7, 6, 7, '#1a1a14'); R_(X + 10, Y + 7, 2, 7, shade(col, -.15)); }   // 門簾打開
-      if ((x + y) % 2) R_(L1 ? X + 8 : X + 12, Y + 6, 2, 2, '#1a1a14');                        // 破洞
+    } else if (k === FURN.TENT) {                         // 帳篷（2 格）
+      // 第 210 項：三種帳篷（A 字帳、圓頂帳、帆布棚），依位置固定一種，顏色也有好幾種 → 營地裡不會每頂都一樣
+      //   整頂帳篷在左邊那格一次畫完（寬 32 像素，往上多 5 像素）；右邊那格不畫
+      let run = 0; while (run < 8 && same(-run - 1, 0)) run++;   // 往左數有幾格帳篷：奇數＝右半格（兩頂並排也分得開）
+      if (run % 2) { /* 右半格：左邊那格已經畫了 */ }
+      else {
+        // 第 211 項：每一種都有「完好」和兩種損壞的樣子（dmg 0 完好、1、2），依位置固定
+        const kind = (x * 7 + y * 13) % 3, ci = (x * 5 + y * 3) % 4, hole = (x + y) % 3 === 0, dmg = (x * 3 + y * 7 + (x * y) % 5) % 3;   // 和 kind 分開算（不然每種帳篷只會有一種損壞）
+        const stake = (sx, sy) => { R_(sx, sy, 1, 2, '#3a2a1a'); };
+        const rope = (x0, y0, x1, y1) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); for (let s = 0; s <= n; s += 2) px(Math.round(x0 + (x1 - x0) * s / n), Math.round(y0 + (y1 - y0) * s / n), '#b8b098'); };
+        const tear = (tx, ty, w, h) => {                   // 破口：不規則的黑洞＋邊緣翻起來的亮色碎布
+          for (let r = 0; r < h; r++) { const a = (r * 7 + x) % 3 - 1, b = (r * 5 + y) % 3 - 1; R_(tx + 1 + a, ty + r, Math.max(1, w - 2 - a + b), 1, '#1a1a14'); }
+        };
+        if (kind === 0) {                                  // A 字帳：正面一個大三角形，左邊受光；中間三角形的門，門簾往兩邊綁起來
+          const col = ['#5a6a3a', '#3a5a7a', '#8a5a2a', '#7a4a3a'][ci], lt = shade(col, .18), dk = shade(col, -.3);
+          if (dmg === 2) {                                 // 損壞 2：整頂塌下來，皺成一團平平的帆布，一根斷掉的營柱斜斜戳出來
+            R_(X + 1, Y + 12, 30, 3, 'rgba(0,0,0,.3)');
+            for (let r = 0; r < 9; r++) { const half = 5 + Math.round(r * 10 / 8), yy = Y + 5 + r; R_(X + 16 - half, yy, half, 1, lt); R_(X + 16, yy, half, 1, col); }
+            for (const fx of [X + 8, X + 13, X + 19, X + 24]) R_(fx, Y + 7 + (fx % 3), 1, 6 - (fx % 3), dk);   // 皺摺
+            R_(X + 11, Y + 5, 6, 1, dk); R_(X + 3, Y + 13, 26, 1, dk);
+            for (let s = 0; s < 8; s++) R_(X + 6 - s, Y + 6 - s, 2, 1, '#6a4a2a');      // 斷掉的營柱（往左上戳出來）
+            px(X - 1, Y - 1, '#8a6a40');
+            for (let s = 0; s < 7; s++) px(X + 25 + s, Y + 13 + (s % 2), '#b8b098');     // 鬆掉、垂在地上的營繩
+            stake(X + 31, Y + 13); R_(X + 1, Y + 14, 3, 1, '#3a2a1a');                    // 一根營釘倒在地上
+          } else {
+            R_(X + 2, Y + 13, 28, 3, 'rgba(0,0,0,.3)');
+            const sagR = dmg === 1;                         // 損壞 1：右半邊的營繩斷了 → 右邊塌下去一截，帆布破一個大洞，右邊的門簾鬆開垂下來
+            for (let r = 0; r < 19; r++) {
+              const half = Math.round(r * 13 / 18), yy = Y - 5 + r;
+              R_(X + 16 - half, yy, half, 1, lt);
+              if (!sagR || r >= 5) R_(X + 16, yy, sagR ? Math.max(0, half - Math.round((18 - r) * .25)) : half, 1, col);
+            }
+            R_(X + 15, Y - 5, 2, 4, dk);                                                   // 頂端（脊的前端）
+            for (let r = 8; r < 19; r++) { const half = Math.round((r - 8) * 5 / 10); R_(X + 16 - half, Y - 5 + r, half * 2, 1, '#1a1a14'); }   // 門（三角形開口）
+            R_(X + 9, Y + 10, 3, 4, dk);
+            if (sagR) { R_(X + 17, Y + 4, 3, 10, shade(col, -.12)); R_(X + 17, Y + 4, 1, 10, dk); }   // 鬆開垂下來的門簾
+            else R_(X + 20, Y + 10, 3, 4, dk);                                             // 綁起來的門簾
+            R_(X + 3, Y + 13, 26, 1, dk);                                                  // 下緣
+            rope(X + 7, Y + 3, X, Y + 13); stake(X, Y + 13);
+            if (sagR) {
+              tear(X + 20, Y + 1, 6, 5); R_(X + 22, Y + 6, 3, 3, lt); px(X + 23, Y + 9, lt);   // 大破洞＋垂下來的碎布
+              for (let s = 0; s < 5; s++) px(X + 26 + s, Y + 12 + (s % 2), '#b8b098');    // 斷掉的營繩
+              R_(X + 29, Y + 14, 3, 1, '#3a2a1a');                                         // 營釘倒在地上
+            } else {
+              rope(X + 25, Y + 3, X + 31, Y + 13); stake(X + 31, Y + 13);
+              if (hole) { R_(X + 21, Y + 3, 3, 3, shade(col, .32)); px(X + 21, Y + 3, dk); px(X + 23, Y + 5, dk); }   // 補丁
+            }
+          }
+        } else if (kind === 1) {                           // 圓頂帳：半圓形，兩根交叉的營柱（亮線），下面一個圓弧形的門、拉鍊拉開一半
+          const col = ['#c86a2a', '#3a6a8a', '#6a7a3a', '#8a8a7a'][ci], lt = shade(col, .2), dk = shade(col, -.32);
+          R_(X + 2, Y + 13, 28, 3, 'rgba(0,0,0,.3)');
+          const cx = X + 16, cave = dmg === 1, top = Y - 2 + (cave ? 3 : 0), Hh = cave ? 13 : 16;
+          for (let r = 0; r < Hh; r++) {
+            const dy = (Hh - r) / Hh, half = Math.round(14 * Math.sqrt(Math.max(0, 1 - dy * dy * .92)));
+            R_(cx - half, top + r, half, 1, r < 4 ? lt : shade(col, .08)); R_(cx, top + r, half, 1, r < 3 ? lt : col);
+            if (r > 2 && !cave) { px(cx - Math.round(half * .55), top + r, shade(col, .35)); px(cx + Math.round(half * .55), top + r, shade(col, .35)); }   // 營柱
+          }
+          if (cave) {                                      // 損壞 1：營柱斷了，頂部凹陷下去（一圈深色的凹痕），斷掉的營柱從旁邊戳出來
+            for (let r = 0; r < 4; r++) R_(cx - 7 + r, top + 1 + r, 14 - r * 2, 1, r < 2 ? dk : shade(col, -.15));
+            px(cx - 9, top + 6, shade(col, .35)); px(cx + 9, top + 6, shade(col, .35)); px(cx - 11, top + 9, shade(col, .35)); px(cx + 11, top + 9, shade(col, .35));
+            for (let s = 0; s < 6; s++) px(cx + 8 + s, top + 1 - (s >> 1), '#9a9a90');      // 斷掉、戳出來的營柱
+            tear(cx - 10, Y + 5, 4, 3);
+          }
+          R_(cx - 14, Y + 13, 28, 1, dk);
+          for (let r = 0; r < 9; r++) { const half = Math.round(5 * Math.sqrt(1 - ((8 - r) / 9) ** 2)); R_(cx - half, Y + 5 + r, half * 2, 1, r < 2 ? dk : '#1a1a14'); }   // 門
+          R_(cx + 2, Y + 6, 4, 8, shade(col, -.12)); R_(cx + 2, Y + 6, 1, 8, dk);          // 拉鍊拉開的門片（垂在右邊）
+          stake(X + 1, Y + 13); stake(X + 30, Y + 13);
+          if (dmg === 2) {                                 // 損壞 2：被火燒過——幾塊燒黑的焦痕（邊緣焦褐色）、一個燒穿的大洞、地上一圈灰燼
+            R_(X + 3, Y + 14, 26, 1, 'rgba(30,26,22,.55)');
+            for (const [bx, by, sz] of [[cx - 9, Y + 4, 3], [cx + 8, Y + 1, 4], [cx - 2, Y + 1, 2]]) {   // 焦痕：不規則的一塊，中間黑、外圈焦褐色的斑點
+              for (let r = -sz; r <= sz; r++) { const w = sz - Math.abs(r) + 1 + ((r + bx) & 1); R_(bx - w, by + r, w * 2, 1, Math.abs(r) === sz ? '#5a3a22' : '#1e1a16'); }
+              for (let s = 0; s < 5; s++) px(bx - sz - 1 + ((s * 7 + bx) % (sz * 2 + 3)), by - sz + ((s * 5) % (sz * 2 + 1)), '#4a2e1a');
+            }
+            tear(cx + 7, Y, 4, 3);                                                         // 燒穿的洞
+            px(cx + 7, Y + 3, '#c85a1a'); px(cx + 10, Y - 1, '#8a3a12');                  // 還沒熄乾淨的焦紅色
+          } else if (hole && !cave) { R_(cx - 9, Y + 4, 2, 2, '#1a1a14'); px(cx - 10, Y + 4, dk); }   // 破洞
+        } else {                                           // 帆布棚：兩根木棍撐起一片斜斜的帆布，底下陰影裡放著睡袋和背包
+          const col = ['#3a5a8a', '#4a6a3a', '#8a9098', '#b86a2a'][ci], lt = shade(col, .2), dk = shade(col, -.3);
+          const bag = ['#4a5a7a', '#7a3a2a', '#5a6a3a', '#6a5a7a'][(ci + 1) % 4];
+          R_(X + 3, Y + 4, 26, 10, 'rgba(0,0,0,.42)');                                     // 棚子底下的陰影
+          if (dmg === 2) {                                 // 損壞 2：東西被翻過——睡袋被拖出來、背包倒在外面、罐頭散落
+            R_(X + 9, Y + 9, 14, 4, bag); R_(X + 9, Y + 9, 14, 1, shade(bag, .25)); R_(X + 18, Y + 10, 5, 3, shade(bag, .12));
+            R_(X + 26, Y + 11, 5, 4, '#3a4a2a'); R_(X + 26, Y + 11, 5, 1, '#5a6a3a'); R_(X + 25, Y + 13, 2, 1, '#2a3a1e');   // 倒在棚子外面的背包
+            px(X + 4, Y + 12, '#9a9a90'); px(X + 6, Y + 13, '#b8b8b0'); px(X + 24, Y + 14, '#9a9a90');   // 散落的罐頭
+          } else {
+            R_(X + 6, Y + 7, 14, 5, bag); R_(X + 6, Y + 7, 14, 1, shade(bag, .25)); R_(X + 6, Y + 11, 14, 1, shade(bag, -.3));   // 攤開的睡袋（顏色和帆布不同）
+            R_(X + 11, Y + 8, 9, 1, shade(bag, -.2)); R_(X + 16, Y + 8, 4, 3, shade(bag, .12));   // 拉鍊（翻開的一角）
+            R_(X + 6, Y + 8, 3, 3, '#c8c0a0'); px(X + 6, Y + 10, '#9a927a');              // 枕頭
+            R_(X + 21, Y + 7, 4, 5, '#3a4a2a'); R_(X + 21, Y + 7, 4, 1, '#5a6a3a');       // 背包
+          }
+          R_(X + 4, Y + 1, 1, 13, '#5a3c22');                                              // 左邊的木棍
+          if (dmg === 1) {                                 // 損壞 1：右邊的木棍斷了倒在地上 → 帆布右半邊垂到地面
+            for (let s = 0; s < 9; s++) px(X + 22 + s, Y + 13 + (s > 4 ? 1 : 0), '#5a3c22');   // 倒在地上的木棍
+            for (let c = 0; c < 28; c++) { const sag = Math.max(0, c - 9), t0 = Y - 4 + Math.round(sag * .75); R_(X + 2 + c, t0, 1, 6 + Math.round(sag * .2), sag < 4 ? col : shade(col, -.12)); R_(X + 2 + c, t0, 1, 1, c < 12 ? lt : col); }
+            R_(X + 2, Y + 2, 9, 1, dk);
+            for (let c = 9; c < 28; c += 1) px(X + 2 + c, Y - 4 + Math.round(Math.max(0, c - 9) * .75) + 5 + Math.round(Math.max(0, c - 9) * .2), dk);   // 垂下來那邊的下緣
+            px(X + 4, Y - 3, '#c8c0a0'); px(X + 16, Y + 1, '#c8c0a0');
+            rope(X + 2, Y - 3, X, Y + 6); stake(X, Y + 6);
+          } else {
+            R_(X + 27, Y + 1, 1, 13, '#5a3c22');                                           // 右邊的木棍
+            if (dmg === 2) {                               // 損壞 2：帆布被撕成一條一條垂下來，中間破了大洞
+              R_(X + 2, Y - 4, 28, 2, lt);
+              const len = [5, 3, 6, 2, 4, 6, 1, 3, 5, 2, 6, 4, 3, 5];
+              for (let s = 0; s < 14; s++) if (len[s] > 1) R_(X + 2 + s * 2, Y - 2, 2, len[s], s % 3 ? col : shade(col, -.15));
+              tear(X + 12, Y - 3, 6, 2);
+              px(X + 4, Y - 3, '#c8c0a0'); px(X + 27, Y - 3, '#c8c0a0');
+            } else {
+              for (let r = 0; r < 7; r++) { R_(X + 2, Y - 4 + r, 28, 1, r < 2 ? lt : col); if (r === 6) R_(X + 10, Y + 3, 12, 1, col); }   // 帆布（中間下垂一點）
+              R_(X + 2, Y + 2, 8, 1, dk); R_(X + 22, Y + 2, 8, 1, dk); R_(X + 10, Y + 3, 12, 1, dk);   // 前緣
+              for (const gx of [X + 4, X + 16, X + 27]) px(gx, Y - 3, '#c8c0a0');          // 扣環
+              if (hole) R_(X + 18, Y - 2, 3, 2, '#1a1a14');                                // 破洞
+            }
+            rope(X + 2, Y - 3, X, Y + 6); rope(X + 29, Y - 3, X + 31, Y + 6); stake(X, Y + 6); stake(X + 31, Y + 6);
+          }
+        }
+      }
     } else if (k === FURN.CAMPFIRE) {                         // 熄掉的營火：一圈石頭＋燒黑的木頭＋灰
       for (let a = 0; a < 8; a++) R_(X + 8 + Math.round(Math.cos(a / 8 * 6.283) * 5) - 1, Y + 9 + Math.round(Math.sin(a / 8 * 6.283) * 3) - 1, 3, 2, '#7a7a74');
       R_(X + 5, Y + 7, 7, 4, '#3a3a38'); R_(X + 5, Y + 8, 7, 1, '#2a1a10'); R_(X + 7, Y + 6, 1, 5, '#2a1a10'); R_(X + 9, Y + 9, 1, 1, '#8a3a1a');

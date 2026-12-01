@@ -29,6 +29,6 @@ MG.makeLot = function (G, lx, ly) {
       const spots = [[cx - 3, cy - 2], [cx + 1, cy - 3], [cx + 2, cy + 1], [cx - 3, cy + 2]].sort(() => Math.random() - .5).slice(0, rand2(2, 3));
       for (const [tx, ty] of spots) if (areaIs(tx, ty, 2, 1, T_G) && !furn[ty * W + tx] && !furn[ty * W + tx + 1]) { furn[ty * W + tx] = FURN.TENT; furn[ty * W + tx + 1] = FURN.TENT; }   // 帳篷（2 格，走得過去）
       if (Math.random() < .6) addContainer('crate', cx + (Math.random() < .5 ? -1 : 1), cy + 1);
-      for (let i = 0; i < 3; i++) set(lx + ri(1, 10), ly + (Math.random() < .5 ? 1 : 8), T_TREE);
+      for (let i = 0; i < 3; i++) { const x = lx + ri(1, 10), y = ly + (Math.random() < .5 ? 1 : 8); if (!furn[y * W + x]) set(x, y, T_TREE); }   // 第 210 項：樹不種在帳篷上（以前會蓋掉帳篷的半邊）
     }
   };
