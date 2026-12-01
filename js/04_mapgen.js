@@ -202,6 +202,7 @@ function genBuiltinMap(mapId) {
   MG.placeExtracts(G);               // js/mapgen/placement.js
   MG.placeBarriers(G);               // js/mapgen/placement.js
   MG.placeVehicles(G);               // js/mapgen/placement.js
+  MG.borderForest(G);                // js/mapgen/border_forest.js（第 208 項：邊緣的樹林帶，只有小鎮）
   MG.clearAndConnect(G);             // js/mapgen/placement.js
   MG.placeHatchSupply(G);            // js/mapgen/placement.js
   MG.addWindows(G);                  // js/mapgen/floors.js

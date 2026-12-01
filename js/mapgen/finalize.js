@@ -10,7 +10,8 @@ MG.collectTrees = function (G) {
   for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) if (get(x, y) === T_TREE) {
     // 第 197 項：樹冠實際畫出來的範圍（含深色外框）是左右各 2 格、往上 3 格（最上面那格只佔 4 像素）
     // 以前只檢查左右各 1 格、往上 2 格 → 房子在樹的上方 3 格或斜上方時，樹冠被屋頂蓋掉一截
-    const hitB = y < 4 || buildings.some(b => x + 2 >= b.x && x - 2 < b.x + b.w && y >= b.y && y - 3 < b.y + b.h);
+    // 第 208 項：以前上面 3 格的樹也改成灌木（樹冠會伸出地圖外、外面是黑的）；現在地圖外有景色了，邊緣的樹林照樣是大樹
+    const hitB = buildings.some(b => x + 2 >= b.x && x - 2 < b.x + b.w && y >= b.y && y - 3 < b.y + b.h);
     if (hitB) set(x, y, T_BUSH); else trees.push({ x, y, v: rnd(4) });
   }
 

@@ -1112,6 +1112,26 @@ function drawDeco() {
 // 最後越往外越暗（像被霧和黑夜吞掉）。只是外觀：外圍那圈牆照樣擋著，走不出去
 const OUT_B = 7;                                              // 牆外畫幾格
 const OUT_VIEW = 2 * TILE;                                    // 鏡頭最多可以往牆外多看幾像素
+// 第 208 項：地圖最外面那一圈（擋路用的牆）
+const isRing = (M, x, y) => x === 0 || y === 0 || x === M.w - 1 || y === M.h - 1;
+// 外圍那一格是不是「馬路的出口」：往地圖裡面一格是檢查站的貨櫃、底下是馬路 → 這格畫成柏油路（不畫灌木），路往外延伸
+function edgeExit(M, x, y) {
+  if (!isRing(M, x, y) || ((x === 0 || x === M.w - 1) && (y === 0 || y === M.h - 1))) return false;
+  const ix = x === 0 ? 1 : x === M.w - 1 ? M.w - 2 : x, iy = y === 0 ? 1 : y === M.h - 1 ? M.h - 2 : y, i = iy * M.w + ix;
+  return M.zone[i] === 0 && M.t[i] === T_FURN && M.furn[i] >= FURN.CONTAINER_H && M.furn[i] <= FURN.CONTAINER_V2;
+}
+// 外圍那一格畫成茂密的灌木叢（取代原本的水泥牆）：底下一層深色、上面一團一團的葉子往上隆起，深淺不一；畫在「擋路的那層」（黑色描邊）
+function hedgeTile(g, X, Y, x, y) {
+  const R_ = (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(a, b, w, h); };
+  const h = (x * 31 + y * 17) % 7;
+  R_(X, Y + 3, TILE, 13, '#14281a');                                         // 底下連成一片（相鄰的格子接起來，看不出一格一格）
+  R_(X, Y + 5, TILE, 9, '#1e3c24');
+  for (const [bx, by, bw, bh] of [[0, -2 + h % 3, 7, 8], [5, -3 + h % 2, 7, 9], [10, -1 + (h >> 1) % 2, 6, 7]]) {   // 三團葉子（高低不一，往上隆起到旁邊那格一點）
+    R_(X + bx, Y + by, bw, bh, '#14281a'); R_(X + bx + 1, Y + by + 1, bw - 2, bh - 2, '#24482c'); R_(X + bx + 1, Y + by + 1, 3, 2, '#33603a');
+  }
+  for (let k = 0; k < 6; k++) { g.fillStyle = k % 3 ? '#2e5634' : (k % 2 ? '#46784a' : '#16301c'); g.fillRect(X + ((x * 7 + y * 13 + k * 5) % 15), Y + 3 + ((x * 3 + y * 11 + k * 7) % 11), 1, 1); }
+  if (h === 3) { R_(X + 6, Y + 11, 2, 5, '#3a2614'); R_(X + 6, Y + 11, 1, 5, '#5a3c22'); }   // 偶爾露出一截樹枝
+}
 function renderOutside(M) {
   const B = OUT_B, W = M.w, H = M.h, OW = (W + 2 * B) * TILE, OH = (H + 2 * B) * TILE;
   const c = document.createElement('canvas'); c.width = OW; c.height = OH;
@@ -1128,13 +1148,10 @@ function renderOutside(M) {
       R_(X(tx) + sx, Y(ty) + sy, 8, 8, Math.random() < .5 ? 'rgba(255,255,210,.04)' : 'rgba(0,0,0,.08)');
   }
   // ② 馬路往外延伸：地圖最外面那圈（牆的內側）是馬路的地方，柏油一路鋪出去；越往外越破、長草，中間的黃線斷斷續續
-  //   只算「穿出去」的路（一段 6 格以內）；沿著牆內側跑的長長一段路不往外鋪
+  //   第 208 項：只算「有檢查站的出口」（外圍那圈裡面一格是擋路的貨櫃、底下是馬路）；沿著牆內側跑的路、出生點旁沒有檢查站的路不往外鋪
   const roads = [];                                              // [tx, ty, dx, dy]：從哪一格開始、往哪個方向延伸
-  const sideRuns = (n, isRoad, push) => { for (let a = 1; a < n - 1; a++) { if (!isRoad(a)) continue; let b = a; while (b + 1 < n - 1 && isRoad(b + 1)) b++; if (b - a < 6) for (let k = a; k <= b; k++) push(k); a = b; } };
-  sideRuns(W, x => M.zone[1 * W + x] === 0, x => roads.push([x, -1, 0, -1]));
-  sideRuns(W, x => M.zone[(H - 2) * W + x] === 0, x => roads.push([x, H, 0, 1]));
-  sideRuns(H, y => M.zone[y * W + 1] === 0, y => roads.push([-1, y, -1, 0]));
-  sideRuns(H, y => M.zone[y * W + W - 2] === 0, y => roads.push([W, y, 1, 0]));
+  for (let x = 1; x < W - 1; x++) { if (edgeExit(M, x, 0)) roads.push([x, -1, 0, -1]); if (edgeExit(M, x, H - 1)) roads.push([x, H, 0, 1]); }
+  for (let y = 1; y < H - 1; y++) { if (edgeExit(M, 0, y)) roads.push([-1, y, -1, 0]); if (edgeExit(M, W - 1, y)) roads.push([W, y, 1, 0]); }
   const roadAt = new Set();
   for (const [sx, sy, dx, dy] of roads) for (let d = 0; d < B; d++) {
     const tx = sx + dx * d, ty = sy + dy * d; roadAt.add(tx + ',' + ty);
@@ -1159,8 +1176,12 @@ function renderOutside(M) {
     if (!outside(tx, ty) || roadAt.has(tx + ',' + ty)) continue;
     const dist = Math.max(-1 - tx, -1 - ty, tx - W, ty - H) + 1;          // 離地圖幾格（1＝緊貼著牆）
     if ([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => roadAt.has((tx + a) + ',' + (ty + b)))) continue;   // 路邊留空
-    const okTree = ty <= -3 || ty >= H + 3 || tx <= -3 || tx >= W + 2;
-    if (okTree && Math.random() < .05 + dist * .035) trees.push([tx, ty]);
+    // 第 208 項：緊貼灌木叢外面（3 格內）也種樹，牆外看起來是一片森林；這些樹的樹冠會伸進地圖裡 → 改成每一幀畫（加進 M.trees，和地圖裡的樹一樣）
+    const nearWall = dist <= 3;
+    if (Math.random() < (nearWall ? .22 : .05 + dist * .035)) {
+      if (nearWall) { const bx = X(tx), by = Y(ty); g.fillStyle = 'rgba(0,0,0,.16)'; g.beginPath(); g.ellipse(bx + 8, by - 4, 24, 14, 0, 0, 7); g.fill(); R_(bx + 5, by, 6, 15, '#2a1c10'); R_(bx + 6, by, 4, 15, '#5a3c22'); M.trees.push({ x: tx, y: ty, v: rnd(4), out: true }); }
+      else trees.push([tx, ty]);
+    }
     else if (Math.random() < .04 + dist * .02) {                          // 灌木叢
       const bx = X(tx), by = Y(ty);
       R_(bx + 1, by + 12, 14, 3, 'rgba(0,0,0,.3)'); R_(bx + 1, by + 3, 14, 11, '#14281a'); R_(bx + 2, by + 4, 12, 9, '#24482c'); R_(bx + 3, by + 3, 5, 4, '#33603a');
@@ -1721,6 +1742,7 @@ function renderMapCanvas(M) {
     const i = y * M.w + x, v = M.t[i], X = x * TILE, Y = y * TILE;
     if (v === T_FLOOR || v === T_STAIR || (v === T_FURN && M.fst[i] !== 255)) floorTile(X, Y, M.fst[i]);
     else if (v !== T_WALL) groundTile(X, Y, M.zone[i]);
+    else if (isRing(M, x, y)) groundTile(X, Y, edgeExit(M, x, y) ? 0 : 2);   // 第 208 項：外圍那圈底下是草地（馬路出口是柏油）
   }
   naturalGround(g, M, town, GROUND);                // ①-b 自然地面：深淺斑塊、交界不規則過渡；順便決定雜草、小花、落葉放哪裡
   for (const tk of M.tracks || []) {                // 停在草地、院子上的車：後面一段被壓過的車痕（第 142 項）
@@ -1821,7 +1843,9 @@ function renderMapCanvas(M) {
       const wb = (M.buildings || []).find(b => b.up && b.up.well && x >= b.up.well.c0 && x <= b.up.well.c0 + 4 && y >= b.up.well.r0 && y <= b.up.well.r0 + 3);
       drawStairTile(g, X, Y, M.furn[i] || 32, wb ? y - wb.up.well.r0 - 1 : 0);
     }
-    if (v === T_WALL) {                            // 牆：材質跟著建築（民房磚牆、小木屋木板、其他水泥；第 146 項）
+    if (v === T_WALL && isRing(M, x, y)) {          // 第 208 項：外圍那圈不再是水泥牆 → 茂密的灌木叢（馬路出口那幾格不畫，貨櫃擋著）
+      if (!edgeExit(M, x, y)) { g = bctx; hedgeTile(g, X, Y, x, y); g = mainG; }
+    } else if (v === T_WALL) {                     // 牆：材質跟著建築（民房磚牆、小木屋木板、其他水泥；第 146 項）
       wallTile(g, X, Y, wallMat[i], x + y);
     } else if (v === T_TREE) {                     // 大樹的樹幹（樹冠每一幀另外畫在角色上面）：粗樹幹＋樹根（擋路 → 黑色描邊）
       g = bctx;
