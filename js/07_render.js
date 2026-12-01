@@ -1111,8 +1111,9 @@ function draw() {
   if (R.down && !R.down.camOff) R.down.camOff = { x: (mouse.x - VW / 2) * look, y: (mouse.y - VH / 2) * look };
   const offX = R.down ? R.down.camOff.x : busy ? 0 : (mouse.x - VW / 2) * look;
   const offY = R.down ? R.down.camOff.y : busy ? 0 : (mouse.y - VH / 2) * look;
-  const tx = clamp(p.x - VW / 2 + offX, -pad.l, M.w * TILE - VW + pad.r);
-  const ty = clamp(p.y - VH / 2 + offY, -pad.t, M.h * TILE - VH + pad.b);
+  // 第 207 項：再多讓鏡頭往牆外看一點（OUT_VIEW），看得到牆外延續的景色
+  const tx = clamp(p.x - VW / 2 + offX, -pad.l - OUT_VIEW, M.w * TILE - VW + pad.r + OUT_VIEW);
+  const ty = clamp(p.y - VH / 2 + offY, -pad.t - OUT_VIEW, M.h * TILE - VH + pad.b + OUT_VIEW);
   const k = R.camReady ? 1 - Math.exp(-frameDt * (busy ? 6 : 12)) : 1;   // 剛進地圖時直接對準
   cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k; R.camReady = true;
   const sx = (Math.random() - .5) * R.shake, sy = (Math.random() - .5) * R.shake;
@@ -1121,6 +1122,8 @@ function draw() {
   ctx.translate(-Math.round(cam.x + sx), -Math.round(cam.y + sy));
   const inBase = !!(p.fl && p.fl.basement);                  // 第 157 項：在地下室——地面上的東西全部看不到（只畫地下室）
   if (!inBase) {
+  if (M.outCv === undefined) M.outCv = renderOutside(M);     // 第 207 項：牆外的景色（第一次用到才畫）
+  ctx.drawImage(M.outCv, -OUT_B * TILE, -OUT_B * TILE);
   ctx.drawImage(M.canvas, 0, 0);
   drawClocks(null);                                          // 一樓牆上的時鐘：指針照遊戲時間（第 159 項）
   drawDeco();                                               // 雜草、小花、落葉（隨風搖擺，畫在角色下面）
