@@ -473,9 +473,9 @@ function updateLampSparks() {
   }
 }
 // 燈泡的樣子：地圖上畫的是亮的黃色燈泡；晚上不亮（或閃到暗）的那一下，每一幀把燈泡蓋成灰色
-function drawLampBulbs() {
+function drawLampBulbs(list = M.lamps || []) {             // list：只處理這些路燈（預設全部）
   if (!(nightK() > 0)) return;
-  for (const l of M.lamps || []) {
+  for (const l of list) {
     if (l.x < cam.x - 20 || l.x > cam.x + VW + 20 || l.y < cam.y - 10 || l.y - 30 > cam.y + VH || lampBroken(l)) continue;
     const lv = lampLevel(l), top = l.y - 24;
     for (const s of [-1, 1]) {
@@ -1184,11 +1184,11 @@ function draw() {
   ctx.save(); ctx.translate(-ox, -oy);
   const roofMask = inBase ? null : drawRoofs(p, true, vis, ox, oy);   // 看得到的房子，屋頂要亮（黑暗層照這張圖的形狀挖洞）
   // 站在建築「前面」（南邊）的角色、怪物、地上的道具：頭會伸進建築最下面那一排，要重畫在屋頂上面，不然會被屋頂蓋住
-  if (!inBase) {
+  if (!inBase) drawLampsOverRoof(lampsInFrontOfRoof(), [p, ...seen], () => {   // 第 200 項：建築下緣的路燈蓋在屋頂上面
     for (const d of R.drops || []) if (inFrontOfRoof(d, 12)) drawDrop(d);
     for (const e of seen) if (inFrontOfRoof(e, MON[e.type].h + 8)) drawEnemy(e);
     if (inFrontOfRoof(p, 20)) drawPlayer(p);
-  }
+  });
   ctx.restore();
   drawLabels(ox, oy);                                        // 建築招牌：清楚的字＋黑框（在黑暗層下面，一樣會變暗）
   drawFog(p, ox, oy, vis, roofMask);
@@ -1284,6 +1284,25 @@ function drawEnemy(e) {
 }
 // 是不是站在某棟建築「前面」（南邊）、而且身體往上伸進了那棟建築的範圍：腳在建築下緣以下、頭在下緣以上
 // tall：圖從腳往上有多高；屋頂已經淡出（自己在屋裡）的建築不算
+// 第 200 項：放在建築下緣（南邊）的路燈，燈柱往上伸進建築最下面那一排 → 每一幀屋頂、外牆會蓋住燈柱
+//   → 屋頂畫完之後，把這些路燈再畫一次蓋在屋頂上面（倒在地上的不用；晚上的燈泡亮暗也一起補）
+//   ents：屋頂上面重畫的角色。角色站在路燈北邊、身體和路燈重疊時，路燈要再蓋回角色上面（和第 151 項一樣的判斷）
+function lampsInFrontOfRoof() {
+  return (M.lamps || []).filter(l => !lampBroken(l) && l.x > cam.x - 20 && l.x < cam.x + VW + 20 && l.y > cam.y - 10 && l.y - 30 < cam.y + VH &&
+    (M.buildings || []).some(b => {
+      if (b.alpha < .02) return false;
+      const x0 = b.x * TILE - 13, x1 = (b.x + b.w) * TILE + 13, bottom = (b.y + b.h) * TILE;
+      return l.x > x0 && l.x < x1 && l.y >= bottom - 2 && l.y - 30 < bottom;
+    }));
+}
+// drawEnts：重畫屋頂前面角色的那一段（夾在「路燈」和「路燈再蓋一次」中間）
+function drawLampsOverRoof(list, ents, drawEnts) {
+  const draw = l => drawLamp(ctx, l, false);
+  for (const l of list) draw(l);
+  drawEnts();
+  for (const l of list) if (ents.some(e => !e.fl && Math.abs(e.x - l.x) < 13 && e.y < l.y + 1 && e.y > l.y - 34)) draw(l);
+  drawLampBulbs(list);
+}
 function inFrontOfRoof(ent, tall) {
   for (const b of M.buildings || []) {
     if (b.alpha < .02) continue;
