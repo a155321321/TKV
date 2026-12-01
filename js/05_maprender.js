@@ -700,10 +700,15 @@ function drawParkingLot(g, M, lot) {
   };
   for (const ry of [lot.ly + 3, lot.ly + 6]) { arrow((lot.lx + 4) * TILE, ry * TILE + 8, true); arrow((lot.lx + 10) * TILE, ry * TILE + 8, false); }
   // 交通錐、購物車：放在車道上或空的停車格（裝飾，不擋路），跟著地面裝飾一起畫
+  // 第 202 項：記下是哪個停車場的（地圖畫完後，被拒馬、車子等物件擋到的會在同一個停車場裡換位置，見 renderMapCanvas 最後）
   if (M.deco) for (let k = ri(2, 4); k > 0; k--) {
-    const ax = (lot.lx + (Math.random() < .5 ? 3 : 9)) * TILE + 4 + rnd(22), ay = (lot.ly + 1) * TILE + 6 + rnd(H - 10);
-    M.deco[ay >> 4].push({ x: ax, y: ay, k: Math.random() < .6 ? 'cone' : 'cart', c: 0, ph: Math.random() * 6.28 });
+    const [ax, ay] = parkDecoSpot(lot);
+    M.deco[ay >> 4].push({ x: ax, y: ay, k: Math.random() < .6 ? 'cone' : 'cart', c: 0, ph: Math.random() * 6.28, lot });
   }
+}
+// 停車場裡隨機一個放交通錐／購物車的位置（車道附近）
+function parkDecoSpot(lot) {
+  return [(lot.lx + (Math.random() < .5 ? 3 : 9)) * TILE + 4 + rnd(22), (lot.ly + 1) * TILE + 6 + rnd(8 * TILE - 10)];
 }
 // ---- 第 182 項第二批：新路網的圓角 ----
 // 每一格馬路的四個角：
@@ -1730,6 +1735,15 @@ function renderMapCanvas(M) {
   // 第 168 項：描邊（1 像素，沿著外形；半透明的影子、鐵網的網眼不算外形）→ 貼回地圖：先可以穿過的、再擋路的
   outlineLayer(passL, OUTLINE_PASS); outlineLayer(blockL, OUTLINE_BLOCK);
   g.drawImage(passL, 0, 0); g.drawImage(blockL, 0, 0);
+  // 第 203 項：走得過去的擺設（照明燈、警告牌、稻草人…）往上伸進北邊那一格時，如果北邊（含左右斜角）是拒馬、護欄等擋路的物件，
+  //   擺設在前面（南邊），卻因為「擋路的那層」後畫而被蓋住頭 → 把擺設伸進北邊那一格的部分（只有那一段，影子不會重畫兩次）再貼一次
+  const passFix = [];
+  for (let y = 1; y < M.h; y++) for (let x = 1; x < M.w - 1; x++) {
+    const i = y * M.w + x; if (M.t[i] !== T_G || !DECO_FURN.has(M.furn[i])) continue;
+    if (![-1, 0, 1].some(dx => { const v = M.t[i - M.w + dx]; return v === T_FURN || v === T_TREE; })) continue;
+    passFix.push([x * TILE - 1, (y - 1) * TILE, TILE + 2, TILE]);
+  }
+  for (const [rx, ry, rw, rh] of passFix) g.drawImage(passL, rx, ry, rw, rh, rx, ry, rw, rh);
   // 第 185 項的公園拱形名牌：第 199 項改成每一幀畫在角色上面（drawParkArches），這裡不畫
   // 大樹的樹冠在地上的影子（樹冠本身每一幀畫）
   for (const tr of M.trees || []) { g.fillStyle = 'rgba(0,0,0,.16)'; g.beginPath(); g.ellipse(tr.x * TILE + 8, tr.y * TILE - 4, 24, 14, 0, 0, 7); g.fill(); }
@@ -1748,7 +1762,13 @@ function renderMapCanvas(M) {
   for (let y = 1; y < M.h - 1; y++) for (let x = 1; x < M.w - 1; x++) {
     const i = y * M.w + x; if (M.t[i] !== T_FURN || SKIP.has(M.furn[i])) continue;
     const X = x * TILE, Y = y * TILE, cv = document.createElement('canvas'); cv.width = TILE + 2; cv.height = TILE + OV;
-    cv.getContext('2d').drawImage(blockL, X - 1, Y - OV, TILE + 2, TILE + OV, 0, 0, TILE + 2, TILE + OV);
+    const cg = cv.getContext('2d');
+    cg.drawImage(blockL, X - 1, Y - OV, TILE + 2, TILE + OV, 0, 0, TILE + 2, TILE + OV);
+    // 第 203 項：南邊擺設伸進來的那一段也一起放進小圖（角色站在拒馬後面、拒馬重畫時，照明燈的頭還是在最前面）
+    for (const [rx, ry, rw, rh] of passFix) {
+      const ax = Math.max(rx, X - 1), ay = Math.max(ry, Y - OV), bx = Math.min(rx + rw, X + TILE + 1), by = Math.min(ry + rh, Y + TILE);
+      if (ax < bx && ay < by) cg.drawImage(passL, ax, ay, bx - ax, by - ay, ax - (X - 1), ay - (Y - OV), bx - ax, by - ay);
+    }
     M.overFurn.push({ X, Y, cv, tx: x, ty: y });
   }
   for (const b of M.buildings || []) if (b.up && b.up.well) drawRails(g, b.up.well);   // 樓梯間的扶手
@@ -1841,6 +1861,21 @@ function renderMapCanvas(M) {
     const PLANT = new Set(['tuft', 'dry', 'weed', 'flower', 'fern', 'leaf']);
     let before = 0; for (const row of M.deco) before += row.length;
     for (let r = 0; r < M.deco.length; r++) M.deco[r] = M.deco[r].filter(d => !PLANT.has(d.k) || !covered(Math.round(d.x) - 4, Math.round(d.y) - 9, Math.round(d.x) + 4, Math.round(d.y) + 1));
+    // 第 202 項：停車場的交通錐、購物車也是每一幀畫在地圖「上面」→ 碰到拒馬、水泥護欄、車子、繳費機等物件的，
+    //   在同一個停車場裡另外找位置（試 30 次，也不要和別的交通錐／購物車疊在一起）；真的找不到才拿掉
+    const PROP_BOX = { cone: [-5, -10, 5, 3], cart: [-8, -9, 6, 3] };
+    const propHit = (k, x, y) => { const [a, b, c2, d2] = PROP_BOX[k]; return covered(x + a, y + b, x + c2, y + d2); };
+    const props = []; for (const row of M.deco) for (const d of row) if (PROP_BOX[d.k]) props.push(d);
+    const overlap = (d, x, y) => props.some(o => o !== d && !o.gone && Math.abs(o.x - x) < 14 && Math.abs(o.y - y) < 12);
+    let propMoved = 0, propDropped = 0;
+    for (const d of props) {
+      if (!propHit(d.k, d.x, d.y)) continue;
+      let spot = null;
+      for (let k = 0; k < 30 && !spot && d.lot; k++) { const [x, y] = parkDecoSpot(d.lot); if (!propHit(d.k, x, y) && !overlap(d, x, y)) spot = [x, y]; }
+      const row = M.deco[d.y >> 4]; row.splice(row.indexOf(d), 1);
+      if (spot) { d.x = spot[0]; d.y = spot[1]; M.deco[d.y >> 4].push(d); propMoved++; } else { d.gone = true; propDropped++; }
+    }
+    M.propMoved = propMoved; M.propDropped = propDropped;   // 測試用
     let after = 0; for (const row of M.deco) after += row.length;
     M.decoHidden = before - after;                           // 拿掉了幾株（測試用）
   }
