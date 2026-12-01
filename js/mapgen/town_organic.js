@@ -196,6 +196,24 @@ MG.organicTown = function (G, ) {
       const path = findPath(ax, ay, (x, y) => y * W + x === best.b, 80);
       if (path && path.length < best.e * 1.6) { paintPath(path, 2); roadLines.push({ pts: path.map(([x, y]) => [(x + 1) * TILE, (y + 1) * TILE]), w: 2 }); made++; }
     }
+    // ④-b 第 201 項：建築旁邊的路走到底是「死路」，而且附近（14 格內）有別條路 → 拉一條路接過去（城市裡不會有斷在半路的馬路）
+    //   「別條路」＝沿著路走過去很遠（超過直線距離的 1.8 倍、至少 10 格）或根本走不到的路；接回自己這條路的不算
+    //   新的路不能比直線距離繞太多（1.6 倍＋4 格內），也不能穿過建築
+    const END_R = 14;
+    MG.lastEndLinks = [];                                     // 測試用：記下這次接了哪幾條
+    for (const { R, hz } of strips) for (const dir of [-1, 1]) {
+      const ends = hz ? [[dir < 0 ? R[0] : R[2], R[1]], [dir < 0 ? R[0] : R[2], R[3]]] : [[R[0], dir < 0 ? R[1] : R[3]], [R[2], dir < 0 ? R[1] : R[3]]];
+      if (!ends.every(([x, y]) => isRoad(x, y))) continue;
+      if (ends.some(([x, y]) => hz ? isRoad(x + dir, y) : isRoad(x, y + dir))) continue;   // 末端外面已經是路（不是死路）
+      const [sx, sy] = ends[0], dist = roadDist(sy * W + sx);
+      const far = (x, y) => { const d = dist[y * W + x], e = Math.hypot(x - sx, y - sy); return e <= END_R && (d < 0 || d > Math.max(10, e * 1.8)); };
+      const path = findPath(sx, sy, (x, y) => isRoad(x, y) && far(x, y), 40);
+      if (!path) continue;
+      const [ex, ey] = path[path.length - 1];
+      if (path.length > Math.hypot(ex - sx, ey - sy) * 1.6 + 4) continue;
+      paintPath(path, 2); roadLines.push({ pts: path.map(([x, y]) => [(x + 1) * TILE, (y + 1) * TILE]), w: 2 });
+      MG.lastEndLinks.push(path);
+    }
     // ⑤ 民房：一群一群放在路旁（4～7 棟一群），不一定貼著路
     const houses = [];
     const houseOK = (hx, hy, bw, bh) => {
