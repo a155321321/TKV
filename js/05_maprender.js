@@ -1333,8 +1333,22 @@ function renderMapCanvas(M) {
       for (let a = 0; a < 8; a++) R_(X + 8 + Math.round(Math.cos(a / 8 * 6.283) * 5) - 1, Y + 9 + Math.round(Math.sin(a / 8 * 6.283) * 3) - 1, 3, 2, '#7a7a74');
       R_(X + 5, Y + 7, 7, 4, '#3a3a38'); R_(X + 5, Y + 8, 7, 1, '#2a1a10'); R_(X + 7, Y + 6, 1, 5, '#2a1a10'); R_(X + 9, Y + 9, 1, 1, '#8a3a1a');
     } else if (k === FURN.GARDEN_FENCE) {                         // 第 169 項：菜園的矮木籬笆——木樁＋兩條橫木（直的那邊畫成一排木樁）
-      const hz = same(-1, 0) || same(1, 0) || !(same(0, -1) || same(0, 1));
-      if (hz) {
+      // 第 205 項：看上下左右哪幾邊接著籬笆。只有左右＝橫的、只有上下＝直的；兩個方向都有（轉角、T 字）＝中間一根粗木樁，橫木／直木只往有接的那幾邊伸
+      //   籬笆排成 2×2 一塊時（田的邊緣一次縮兩格），那一塊裡上下相接的不算（不然會畫成一個小方框）
+      const fenceAt = (dx, dy) => same(dx, dy);
+      const sq = (dy, sx) => fenceAt(sx, 0) && fenceAt(sx, dy);                        // 往 dy 那邊接、旁邊（sx）也是兩格籬笆
+      const cN = fenceAt(0, -1) && !sq(-1, -1) && !sq(-1, 1), cS = fenceAt(0, 1) && !sq(1, -1) && !sq(1, 1);
+      const cW = fenceAt(-1, 0), cE = fenceAt(1, 0);
+      const hz = cW || cE || !(cN || cS);
+      if ((cW || cE) && (cN || cS)) {                             // 轉角、T 字、十字
+        const rail = (x0, y0, w, h, hzr) => { R_(x0, y0, w, h, '#8a6a40'); if (hzr) R_(x0, y0, w, 1, '#a8885a'); else R_(x0, y0, 1, h, '#a8885a'); };
+        if (cW) { R_(X, Y + 13, 8, 2, 'rgba(0,0,0,.25)'); rail(X, Y + 5, 8, 2, true); R_(X, Y + 9, 8, 2, '#7a5a34'); }
+        if (cE) { R_(X + 8, Y + 13, 8, 2, 'rgba(0,0,0,.25)'); rail(X + 8, Y + 5, 8, 2, true); R_(X + 8, Y + 9, 8, 2, '#7a5a34'); }
+        if (cN) { R_(X + 9, Y, 2, 8, 'rgba(0,0,0,.25)'); rail(X + 6, Y, 2, 8, false); }
+        if (cS) { R_(X + 9, Y + 8, 2, 8, 'rgba(0,0,0,.25)'); rail(X + 6, Y + 8, 2, 8, false); }
+        R_(X + 5, Y + 13, 5, 2, 'rgba(0,0,0,.3)');
+        R_(X + 5, Y + 2, 4, 11, '#6a4a2a'); R_(X + 5, Y + 2, 4, 1, '#9a7a4a'); R_(X + 5, Y + 2, 1, 11, '#7a5a34');   // 轉角的粗木樁
+      } else if (hz) {
         R_(X, Y + 13, TILE, 2, 'rgba(0,0,0,.25)');
         R_(X, Y + 5, TILE, 2, '#8a6a40'); R_(X, Y + 9, TILE, 2, '#7a5a34'); R_(X, Y + 5, TILE, 1, '#a8885a');
         for (const px3 of [2, 11]) { R_(X + px3, Y + 2, 3, 11, '#6a4a2a'); R_(X + px3, Y + 2, 3, 1, '#9a7a4a'); }
