@@ -2012,6 +2012,15 @@ function renderMapCanvas(M) {
     }
     M.overFurn.push({ X, Y, cv, tx: x, ty: y });
   }
+  // 第 212 項：走得過去、但比較高的擺設（工地照明燈、警告牌、稻草人、帳篷）也一樣：角色站在它後面時，每一幀再蓋上去（和路燈一樣）
+  //   小圖從「描好邊的可以穿過圖層」剪下來；帳篷兩格都各剪一張（左右兩半）
+  const TALL_DECO = new Set([FURN.WORK_LIGHT, FURN.WARNING_SIGN, FURN.SCARECROW, FURN.TENT]);
+  for (let y = 1; y < M.h - 1; y++) for (let x = 1; x < M.w - 1; x++) {
+    const i = y * M.w + x; if (M.t[i] !== T_G || !TALL_DECO.has(M.furn[i])) continue;
+    const X = x * TILE, Y = y * TILE, cv = document.createElement('canvas'); cv.width = TILE + 2; cv.height = TILE + OV;
+    cv.getContext('2d').drawImage(passL, X - 1, Y - OV, TILE + 2, TILE + OV, 0, 0, TILE + 2, TILE + OV);
+    M.overFurn.push({ X, Y, cv, tx: x, ty: y, deco: true });
+  }
   for (const b of M.buildings || []) if (b.up && b.up.well) drawRails(g, b.up.well);   // 樓梯間的扶手
   for (const b of M.basements || []) drawRails(g, b.up.well);                          // 往地下室的樓梯間也有扶手（第 157 項）
   if (M.hatch) drawHatch(g, M.hatch);   // 野外出生點的地下室出口
