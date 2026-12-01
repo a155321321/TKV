@@ -238,13 +238,14 @@ MG.organicTown = function (G, ) {
       }
     }
     // 民房的泥土小路：從一個門口往外，找路接到最近的路（只把草地改成泥土，不改馬路）
+    const housePath = new Set();                              // 第 204 項：小路經過的格子（含接到馬路前的人行道）→ 路燈不放在這裡
     for (const b of houses) {
       const ds = [...doors].map(s => s.split(',').map(Number)).filter(([x, y]) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h && (x === b.x || y === b.y || x === b.x + b.w - 1 || y === b.y + b.h - 1));
       if (!ds.length) continue;
       const [dx0, dy0] = ds[0], ox = dx0 === b.x ? -1 : dx0 === b.x + b.w - 1 ? 1 : 0, oy = dy0 === b.y ? -1 : dy0 === b.y + b.h - 1 ? 1 : 0;
       const sx = dx0 + ox, sy = dy0 + oy; if (!pass(sx, sy)) continue;
       const path = findPath(sx, sy, (x, y) => zone[y * W + x] === 0, 40);
-      if (path) for (const [x, y] of path) if (zone[y * W + x] === 2 || zone[y * W + x] === 1 && !isRoad(x, y)) { if (zone[y * W + x] === 2) setZ(x, y, 7); }
+      if (path) for (const [x, y] of path) if (zone[y * W + x] === 2 || zone[y * W + x] === 1 && !isRoad(x, y)) { housePath.add(y * W + x); if (zone[y * W + x] === 2) setZ(x, y, 7); }
     }
     // ⑥ 菜園（只有 1 個，地圖外圍、四周 4 格內沒有路）
     // 第 182 項第四批：原本約一半的地圖放不下（外圍常常有路）→ 放不下時改小一點、可以離邊緣遠幾格、和路只要隔 2 格
@@ -305,8 +306,21 @@ MG.organicTown = function (G, ) {
     }
     cand.sort(() => Math.random() - .5);
     const placed = [];
-    for (const [x, y] of cand) {
-      if (placed.some(([px, py]) => Math.abs(px - x) < 9 && Math.abs(py - y) < 9)) continue;
+    // 第 204 項：擋在入口的位置（民房的小路上、門口 2 格內）不放路燈 → 往旁邊挪到 3 格內最近的空位（不刪掉）
+    const doorXY = [...doors].map(s => s.split(',').map(Number));
+    //   也包含：一條窄窄的泥土小路（菜園等）從這一格旁邊接進來、對面就是馬路＝小路的路口
+    const dirt = (x, y) => zone[y * W + x] === 7;
+    const pathMouth = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => dirt(x + a, y + b) && isRoad(x - a, y - b) && !(dirt(x + a + b, y + b + a) && dirt(x + a - b, y + b - a)));
+    const blocksEntry = (x, y) => housePath.has(y * W + x) || pathMouth(x, y) || doorXY.some(([dx, dy]) => Math.abs(dx - x) + Math.abs(dy - y) <= 2);
+    const spaced = (x, y) => !placed.some(([px, py]) => Math.abs(px - x) < 9 && Math.abs(py - y) < 9);
+    for (let [x, y] of cand) {
+      if (!spaced(x, y)) continue;
+      if (blocksEntry(x, y)) {
+        let best = null, bd = 1e9;
+        for (const [cx, cy] of cand) { const d = Math.max(Math.abs(cx - x), Math.abs(cy - y)); if (d <= 3 && d < bd && !blocksEntry(cx, cy) && spaced(cx, cy)) { bd = d; best = [cx, cy]; } }
+        if (!best) continue;                                  // 附近都沒有空位：這一盞讓給別的候選位置
+        [x, y] = best;
+      }
       placed.push([x, y]);
       const r = Math.random(), mode = r < .4 ? 'off' : r < .65 ? 'faulty' : 'on';   // 第 192 項：壞掉 40%、故障（閃爍＋噴電光）25%、正常亮 35%
       lamps.push({ x: x * TILE + 8, y: y * TILE + 8, mode, seed: Math.random() * 100 });
