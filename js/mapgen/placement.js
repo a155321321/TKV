@@ -172,6 +172,7 @@ MG.placeBarriers = function (G) {
     const nearSpot = (x, y, r) => [...spots, ...extracts.map(e => [e.tx, e.ty])].some(([sx, sy]) => Math.abs(x - sx) <= r && Math.abs(y - sy) <= r);
     const nearDoorT = (x, y) => { for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (doors.has((x + dx) + ',' + (y + dy))) return true; return false; };
     const lineTiles = new Set();                                   // 已經畫好的封鎖線（第二道線不能穿過它，只能接到它上面）
+    const carsToMove = [];                                         // 第 209 項：被封鎖線壓到的車子（排完線之後挪到旁邊）
     // 出生點這一側：從出生點走得到的範圍（已經畫好的封鎖線連缺口都當作牆）→ 第二道線一定畫在出生點這一側
     let side = null;
     const calcSide = () => {
@@ -319,7 +320,8 @@ MG.placeBarriers = function (G) {
         lineTiles.add(y * W + x);
         if (gapIdx.has(i)) return;
         const v = get(x, y);
-        if (v === T_TREE || v === T_CAR) return;
+        if (v === T_TREE) return;
+        if (v === T_CAR) { const c = cars.find(c => c.y === y && (c.x === x || c.x + 1 === x)); if (c) carsToMove.push(c); removeCarAt(x, y); }   // 第 209 項：線經過的車子先移走（之後找附近的空位停回去），這格照樣排拒馬
         if (v === T_BUSH) set(x, y, T_G);
         for (let k = containers.length - 1; k >= 0; k--) if (containers[k].tx === x && containers[k].ty === y) containers.splice(k, 1);
         const pillar = [1, 2].some(k => gapIdx.has(i - k) || gapIdx.has(i + k));   // 缺口旁邊 2 格：護欄門柱
@@ -332,6 +334,37 @@ MG.placeBarriers = function (G) {
           if (Math.random() < .8) { const [nx, ny] = path[ng]; arrowDir[y * W + x] = V ? (ny < y ? 1 : 2) : (nx < x ? 3 : 4); }   // 1 上、2 下、3 左、4 右
         }
       });
+    }
+    // ---- 第 209 項：車子不要嵌在封鎖線裡 ----
+    //   被線壓到的車子、緊貼著線（上下左右碰到拒馬／護欄）的車子 → 挪到附近（6 格內）的空位，同一種地面（馬路上的停回馬路）
+    //   新位置：兩格都是空地、離線至少隔 1 格、不在缺口附近、不擋門口、沒有箱子；停下去之後出生點走得到的範圍不能變小、撤離點也要走得到
+    //   真的找不到位置才拿掉
+    const barAt = (x, y) => { const i = y * W + x; return t[i] === T_FURN && (furn[i] === FURN.BARRICADE || furn[i] === FURN.JERSEY); };
+    const touchLine = (x, y, r) => { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if ((r > 1 || !dx || !dy) && barAt(x + dx, y + dy)) return true; return false; };
+    for (let k = cars.length - 1; k >= 0; k--) { const c = cars[k]; if (touchLine(c.x, c.y, 1) || touchLine(c.x + 1, c.y, 1)) { carsToMove.push(c); set(c.x, c.y, T_G); set(c.x + 1, c.y, T_G); cars.splice(k, 1); } }
+    if (carsToMove.length) {
+      const reach = () => {
+        const seen = new Uint8Array(W * H), q = [sTile]; seen[sTile[1] * W + sTile[0]] = 1; let n = 1;
+        while (q.length) { const [x, y] = q.pop(); for (const [a, b] of DIRS) { const nx = x + a, ny = y + b, i = ny * W + nx; if (nx < 0 || ny < 0 || nx >= W || ny >= H || seen[i] || solidMove(t[i])) continue; seen[i] = 1; n++; q.push([nx, ny]); } }
+        return { n, ok: extracts.every(e => seen[e.ty * W + e.tx]) };
+      };
+      let base = reach().n;
+      const boxAt = (x, y) => containers.some(c => c.tx === x && c.ty === y);
+      const spotOK = (x, y, z) => [x, x + 1].every(tx => get(tx, y) === T_G && zone[y * W + tx] === z && !furn[y * W + tx] && !touchLine(tx, y, 2) && !noVeh.has(tx + ',' + y) && !nearDoorT(tx, y) && !boxAt(tx, y) && !lampAt.has(tx + ',' + y));
+      let moved = 0, dropped = 0;
+      for (const c of carsToMove) {
+        const z = zone[c.y * W + c.x]; let done = false;
+        for (let r = 1; r <= 6 && !done; r++) for (let dy = -r; dy <= r && !done; dy++) for (let dx = -r; dx <= r && !done; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+          const x = c.x + dx, y = c.y + dy; if (x < 2 || y < 2 || x > W - 4 || y > H - 3 || !spotOK(x, y, z)) continue;
+          set(x, y, T_CAR); set(x + 1, y, T_CAR);
+          const rr2 = reach();
+          if (!rr2.ok || rr2.n < base - 4) { set(x, y, T_G); set(x + 1, y, T_G); continue; }
+          base = rr2.n; c.x = x; c.y = y; cars.push(c); done = true; moved++;
+        }
+        if (!done) dropped++;
+      }
+      G.carsMoved = moved; G.carsDropped = dropped;               // 測試用
     }
   }
 };
@@ -350,6 +383,9 @@ MG.placeVehicles = function (G) {
     const near = (x, y) => [sTile, ...extracts.map(e => [e.tx, e.ty])].some(([sx, sy]) => Math.abs(x - sx) <= 4 && Math.abs(y - sy) <= 4);
     const tryPlace = (tiles, v, onPlace) => {                 // 放一台（tiles：佔的格子），不行就復原
       if (tiles.some(([x, y]) => get(x, y) !== T_G || nearDoor(x, y) || near(x, y) || noVeh.has(x + ',' + y))) return false;   // 第 170 項：不停在封鎖線缺口附近
+      // 第 209 項：不緊貼著封鎖線（上下左右碰到拒馬／護欄就不停這裡）
+      const barAt = (x, y) => { const i = y * W + x; return t[i] === T_FURN && (G.furn[i] === FURN.BARRICADE || G.furn[i] === FURN.JERSEY); };
+      if (tiles.some(([x, y]) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => barAt(x + a, y + b)))) return false;
       const tv = v.kind ? T_BIG : T_CAR;
       for (const [x, y] of tiles) set(x, y, tv);
       const r = reach();
