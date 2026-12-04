@@ -10,7 +10,8 @@ function newGenCtx(mapId) {
   // 地圖是正方形：小鎮 8 欄 × 9 列街區（116×116 格）；林場 104×104 格
   const ROWS = 9;
   // 第 147 項：馬路 3 格寬（原本 2 格）。街區 12×10 格不變 → 每一欄 12＋3＝15 格、每一列 10＋3＝13 格，地圖變成 124×124
-  const W = theme === 'town' ? COLS * ROAD_PX + 4 : 104, H = theme === 'town' ? W : 104, t = new Uint8Array(W * H);
+  // 第 220 項：新的小鎮形狀不是正方形（外面一圈是森林）→ 地圖放大到 144×144，小鎮本身的面積和以前差不多
+  const W = theme === 'town' ? (ORGANIC ? 144 : COLS * ROAD_PX + 4) : 104, H = theme === 'town' ? W : 104, t = new Uint8Array(W * H);
   // 額外的地圖資料（畫圖用）：
   // zone 地面種類：0 馬路／野外、1 人行道、2 院子／空地、3 公園草地、4 公園步道、5 停車場、6 加油站水泥地、7 工地泥土
   // fst 室內地板：0 木地板、1 超市磁磚、2 辦公室地毯（255 = 不是室內）
@@ -100,7 +101,25 @@ function newGenCtx(mapId) {
   const contIf = (kind, x, y) => { if (get(x, y) === T_FLOOR && !nearDoor(x, y)) addContainer(kind, x, y); };
 
 
-  const G = { mapId, theme, COLS, ROWS, W, H, t, zone, fst, furn, lamps, guards, get, set, setZ, putFurn, rooms, containers, buildings, doors, cars, putCar, parkLots, fountains, bigCars, tracks, noBarrier, noVeh, gapTracks, gapCore, barLines, uturns, parkGatesL, tapeLv, arrowDir, workLights, roadLines, fieldPaths, noLamp, yards, policeArea, basements, building, nearDoor, canFurn, areaIs, addContainer, riotSpots, placeRiot, guard, innerWall, innerDoor, furnIf, contIf };
+  // ---- 第 220 項：小鎮的陸地形狀（只有新的小鎮）----
+  // land：1＝小鎮的範圍（蓋房子、拉路的地方）、0＝外面的森林。形狀是「圓角的方形」加上幾個大波浪：
+  //   四個角削圓，每一邊有的地方往裡凹、有的地方往外凸，每次都不一樣 → 小鎮不再是一個正方形
+  // spotCand：出生點／撤離點的候選位置（6 個：四個角落方向＋上下兩邊的中間），放在形狀邊緣往裡 5 格
+  const land = new Uint8Array(W * H).fill(1);
+  let spotCand = [[3, 3], [W - 4, 3], [3, H - 4], [W - 4, H - 4], [W >> 1, 3], [W >> 1, H - 4]];
+  if (theme === 'town' && ORGANIC) {
+    const cx = W / 2, cy = H / 2, R0 = W / 2 - 2, pw = rr(2.6, 3.4);           // pw：越大越方、越小越圓
+    const waves = [2, 3, 5].map(f => ({ f, a: rr(.03, f === 2 ? .07 : .05), p: Math.random() * 6.283 }));
+    const radius = th => .9 + waves.reduce((s, w) => s + w.a * Math.sin(w.f * th + w.p), 0);
+    const inside = (fx, fy) => { const u = (fx - cx) / R0, v = (fy - cy) / R0; return Math.pow(Math.pow(Math.abs(u), pw) + Math.pow(Math.abs(v), pw), 1 / pw) < Math.min(.97, radius(Math.atan2(v, u))); };
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) land[y * W + x] = inside(x + .5, y + .5) && x > 3 && y > 3 && x < W - 4 && y < H - 4 ? 1 : 0;
+    spotCand = [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1]].map(([dx, dy]) => {
+      const n = Math.hypot(dx, dy), ux = dx / n, uy = dy / n; let s = 0;
+      while (land[Math.round(cy + uy * (s + 1)) * W + Math.round(cx + ux * (s + 1))]) s++;   // 從中心往這個方向走到形狀的邊
+      return [Math.round(cx + ux * (s - 5)), Math.round(cy + uy * (s - 5))];
+    });
+  }
+  const G = { mapId, theme, COLS, ROWS, W, H, t, zone, fst, furn, lamps, guards, get, set, setZ, putFurn, rooms, containers, buildings, doors, cars, putCar, parkLots, fountains, bigCars, tracks, noBarrier, noVeh, gapTracks, gapCore, barLines, uturns, parkGatesL, tapeLv, arrowDir, workLights, roadLines, fieldPaths, noLamp, yards, policeArea, basements, building, nearDoor, canFurn, areaIs, addContainer, riotSpots, placeRiot, guard, innerWall, innerDoor, furnIf, contIf, land, spotCand };
   for (const k in MG) G[k] = (...a) => MG[k](G, ...a);
   return G;
 }

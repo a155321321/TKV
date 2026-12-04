@@ -25,7 +25,7 @@ MG.placeContainers = function (G) {
 MG.placeSpawn = function (G) {
   const { H, W, buildings, camp, containers, doors, fst, furn, get, guards, set } = G;   // 用到的共用變數（見 ctx.js 和前面的步驟）
   // 出生點與撤離點：從幾個候選位置挑
-  let spots = [[3, 3], [W - 4, 3], [3, H - 4], [W - 4, H - 4], [W >> 1, 3], [W >> 1, H - 4]];
+  let spots = G.spotCand.map(s => s.slice());                 // 第 220 項：候選位置跟著小鎮的形狀（見 ctx.js）
   // 出生點／撤離點周圍要清空 5×5（＋地下室出口），不能挖到建築：
   //   壓到超市、辦公室、加油站商店、營地小木屋 → 這個候選位置不用；壓到民房、外圍小木屋 → 整棟拆掉（不留半棟）
   const touches = ([sx, sy], b) => sx + 3 >= b.x && sx - 3 <= b.x + b.w - 1 && sy + 3 >= b.y && sy - 3 <= b.y + b.h - 1;
@@ -184,7 +184,11 @@ MG.placeBarriers = function (G) {
     const cellCost = (x, y) => {
       if (x < 1 || y < 1 || x > W - 2 || y > H - 2) return Infinity;
       const i = y * W + x, v = t[i], z = zone[i];
-      if (lineTiles.has(i) || !onSide(x, y)) return Infinity;
+      if (lineTiles.has(i)) return Infinity;
+      // 第 220 項：小鎮形狀外面的密林（牆）本身就擋住了 → 線可以穿過去（不排拒馬），而且比較便宜（線會貼著森林走）
+      //   森林從出生點走不到，所以不看「是不是出生點這一側」
+      if (v === T_WALL && G.land && !G.land[i] && x > 0 && y > 0 && x < W - 1 && y < H - 1) return nearSpot(x, y, 5) ? Infinity : .4;
+      if (!onSide(x, y)) return Infinity;
       if (!(v === T_G || v === T_CAR || v === T_BUSH)) return Infinity;   // 樹不行：之後「保證走得到」的檢查可能會砍樹，線就會破洞
       if (z === 9 || lampAt.has(x + ',' + y) || nearDoorT(x, y) || nearSpot(x, y, 5) || inBox(x, y, noBarrier) || inBox(x, y, policeArea)) return Infinity;
       return z === 0 ? 4 : z === 1 ? 1.5 : 1;
@@ -320,7 +324,7 @@ MG.placeBarriers = function (G) {
         lineTiles.add(y * W + x);
         if (gapIdx.has(i)) return;
         const v = get(x, y);
-        if (v === T_TREE) return;
+        if (v === T_TREE || v === T_WALL) return;               // 第 220 項：森林那一段不用排
         if (v === T_CAR) { const c = cars.find(c => c.y === y && (c.x === x || c.x + 1 === x)); if (c) carsToMove.push(c); removeCarAt(x, y); }   // 第 209 項：線經過的車子先移走（之後找附近的空位停回去），這格照樣排拒馬
         if (v === T_BUSH) set(x, y, T_G);
         for (let k = containers.length - 1; k >= 0; k--) if (containers[k].tx === x && containers[k].ty === y) containers.splice(k, 1);

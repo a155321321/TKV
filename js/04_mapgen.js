@@ -176,7 +176,7 @@ function mapDefaults(M, theme) {
   def('doors', new Set()); def('camp', null); def('hatch', null);
   for (const k of ['buildings', 'basements', 'lamps', 'guards', 'cars', 'trees', 'parkLots', 'bigCars', 'tracks', 'fountains', 'yards', 'policeArea',
                    'gapTracks', 'workLights', 'fieldPaths', 'roadLines', 'barLines', 'uturns', 'parkGates']) def(k, []);
-  def('organic', false);
+  def('organic', false); def('land', null);
   return M;
 }
 // 小鎮、林場的產生流程（原本的 genMap，內容沒改）
@@ -210,7 +210,7 @@ function genBuiltinMap(mapId) {
   MG.collectTrees(G);                // js/mapgen/finalize.js
   MG.finalCheck(G);                  // js/mapgen/finalize.js
   const { extracts, hatch, spawn, trees } = G;
-  const M = { w: W, h: H, t, containers, spawn, extracts, camp, theme, buildings, doors, zone, fst, furn, lamps, guards, hatch, cars, trees, parkLots, bigCars, tracks, fountains, yards, basements, policeArea, gapTracks, tapeLv, arrowDir, workLights, fieldPaths, roadLines, barLines, uturns, parkGates: parkGatesL, organic: ORGANIC && theme === 'town' };
+  const M = { w: W, h: H, t, containers, spawn, extracts, camp, theme, buildings, doors, zone, fst, furn, lamps, guards, hatch, cars, trees, parkLots, bigCars, tracks, fountains, yards, basements, policeArea, gapTracks, tapeLv, arrowDir, workLights, fieldPaths, roadLines, barLines, uturns, parkGates: parkGatesL, organic: ORGANIC && theme === 'town', land: G.land };
   M.canvas = renderMapCanvas(M);
   return M;
 }

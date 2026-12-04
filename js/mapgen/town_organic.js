@@ -15,9 +15,11 @@
   // ======================================================================
 MG.organicTown = function (G, ) {
   const { W, H, zone, furn, lamps, get, set, setZ, containers, buildings, doors, putCar, roadLines, noLamp, building, addContainer, riotSpots, placeRiot, furnishHouse, makeConstruction, makeGarden, makeGasStation, makeLot, makeMarket, makeOffice, makePark, makeParkingLot, makePolice, makeWarehouse, parkGates } = G;   // 用到的共用變數、小工具（見 ctx.js）
-    const occ = new Uint8Array(W * H);                       // 1：大型區域、2：民房、3：菜園／空地、4：正門前的路（可以接路）
+    const occ = new Uint8Array(W * H);                       // 1：大型區域、2：民房、3：菜園／空地、4：正門前的路（可以接路）、5：小鎮形狀外面（森林，第 220 項）
+    const { land } = G;
+    for (let i = 0; i < W * H; i++) if (!land[i]) occ[i] = 5;  // 第 220 項：形狀外面什麼都不放；只有主幹道可以穿過去（森林裡的路，通到地圖邊的檢查站）
     const inMap = (x, y, m = 2) => x >= m && y >= m && x < W - m && y < H - m;
-    const spotXY = [[3, 3], [W - 4, 3], [3, H - 4], [W - 4, H - 4], [W >> 1, 3], [W >> 1, H - 4]];
+    const spotXY = G.spotCand;
     const nearSpot = (x0, y0, x1, y1, m) => spotXY.some(([sx, sy]) => sx >= x0 - m && sx <= x1 + m && sy >= y0 - m && sy <= y1 + m);
     for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) setZ(x, y, 2);
     const isRoad = (x, y) => x >= 0 && y >= 0 && x < W && y < H && zone[y * W + x] === 0 && get(x, y) !== T_WALL;
@@ -95,10 +97,10 @@ MG.organicTown = function (G, ) {
         for (let y = F[1] - SP; y <= F[3] + SP && ok; y++) for (let x = F[0] - SP; x <= F[2] + SP && ok; x++) {
           if (!inMap(x, y, 0)) continue;
           const inF = x >= F[0] && x <= F[2] && y >= F[1] && y <= F[3];
-          if (occ[y * W + x] === 1) ok = false;                                   // 和別的大型建築保持距離（中間可以是兩邊共用的路）
+          if (occ[y * W + x] === 1 || occ[y * W + x] === 5) ok = false;           // 和別的大型建築保持距離（中間可以是兩邊共用的路）；第 220 項：周圍也要在小鎮形狀裡
           else if (inF && (zone[y * W + x] === 0 || zone[y * W + x] === 1 || occ[y * W + x])) ok = false;   // 不壓到路、人行道、別棟的路
         }
-        for (const R of Rs) for (let y = R[1]; y <= R[3] && ok; y++) for (let x = R[0]; x <= R[2] && ok; x++) { const o = occ[y * W + x]; if (o === 1 || o === 2 || o === 3) ok = false; }   // 路可以和別棟的路重疊（共用的街道）
+        for (const R of Rs) for (let y = R[1]; y <= R[3] && ok; y++) for (let x = R[0]; x <= R[2] && ok; x++) { const o = occ[y * W + x]; if (o === 1 || o === 2 || o === 3 || o === 5) ok = false; }   // 路可以和別棟的路重疊（共用的街道）
         if (!ok) continue;
         for (let y = F[1]; y <= F[3]; y++) for (let x = F[0]; x <= F[2]; x++) { occ[y * W + x] = 1; set(x, y, T_G); }
         a.sides.forEach((s, k) => {
@@ -127,7 +129,7 @@ MG.organicTown = function (G, ) {
     }
     // ③ 支線：找路（Dijkstra；路的格子便宜、轉彎有代價、不穿過建築）
     const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
-    const pass = (x, y) => { if (!inMap(x, y, 2)) return false; const o = occ[y * W + x]; if (o === 1 || o === 2 || o === 3) return false; const v = get(x, y); return v === T_G || v === T_TREE || v === T_BUSH; };
+    const pass = (x, y) => { if (!inMap(x, y, 2)) return false; const o = occ[y * W + x]; if (o === 1 || o === 2 || o === 3 || o === 5) return false; const v = get(x, y); return v === T_G || v === T_TREE || v === T_BUSH; };
     const findPath = (sx, sy, goal, maxCost = 400) => {
       const N = W * H, cost = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), dir = new Int8Array(N).fill(-1);   // 要用 64 位元：32 位元存進去會被捨入，回頭比較時會誤以為有更短的路而跳過（找路失敗）
       const heap = [], push = (c, i) => { heap.push([c, i]); let k = heap.length - 1; while (k > 0) { const q = (k - 1) >> 1; if (heap[q][0] <= heap[k][0]) break; [heap[q], heap[k]] = [heap[k], heap[q]]; k = q; } };
@@ -227,8 +229,9 @@ MG.organicTown = function (G, ) {
       return true;
     };
     const want = ri(16, 21);
-    for (let cl = 0; cl < 12 && houses.length < want; cl++) {
-      const seed = roadTiles[rnd(roadTiles.length)], sx = seed % W, sy = seed / W | 0;
+    const townRoads = roadTiles.filter(i => land[i]);         // 第 220 項：只從小鎮裡面的路旁開始找（森林裡的路旁蓋不了）
+    for (let cl = 0; cl < 20 && houses.length < want; cl++) {
+      const seed = townRoads[rnd(townRoads.length)], sx = seed % W, sy = seed / W | 0;
       for (let n = ri(4, 7), tries = 0; n > 0 && tries < 60 && houses.length < want; tries++) {
         const bw = ri(6, 9), bh = ri(5, 7), hx = sx + ri(-16, 16), hy = sy + ri(-14, 14);
         if (!houseOK(hx, hy, bw, bh)) continue;
@@ -251,7 +254,8 @@ MG.organicTown = function (G, ) {
     // 第 182 項第四批：原本約一半的地圖放不下（外圍常常有路）→ 放不下時改小一點、可以離邊緣遠幾格、和路只要隔 2 格
     for (let tries = 0; tries < 1200; tries++) {
       const relax = tries >= 200, horiz = Math.random() < .5, w = horiz ? (relax ? 22 : 27) : 12, h = horiz ? 10 : (relax ? 19 : 23), e = relax ? ri(3, 8) : 3, RD = relax ? 2 : 4;
-      const x0 = horiz ? ri(4, W - 5 - w) : (Math.random() < .5 ? e : W - e - w), y0 = horiz ? (Math.random() < .5 ? e : H - e - h) : ri(4, H - 5 - h);
+      const any = tries >= 500;                               // 第 220 項：小鎮形狀不是正方形，地圖外圍常常是森林 → 放不下時改成小鎮裡任何地方
+      const x0 = any || horiz ? ri(4, W - 5 - w) : (Math.random() < .5 ? e : W - e - w), y0 = any || !horiz ? ri(4, H - 5 - h) : (Math.random() < .5 ? e : H - e - h);
       if (nearSpot(x0, y0, x0 + w - 1, y0 + h - 1, 7)) continue;
       let ok = true;
       for (let y = y0 - RD; y < y0 + h + RD && ok; y++) for (let x = x0 - RD; x < x0 + w + RD && ok; x++) { if (!inMap(x, y, 0)) continue; if (occ[y * W + x] || zone[y * W + x] === 0 || (x >= x0 && x < x0 + w && y >= y0 && y < y0 + h && get(x, y) !== T_G)) ok = false; }
@@ -299,7 +303,7 @@ MG.organicTown = function (G, ) {
     // ⑦ 路燈：沿著路，每盞至少隔 9 格；只放在緊鄰馬路的格子
     const cand = [];
     for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
-      if (get(x, y) !== T_G || zone[y * W + x] === 0 || occ[y * W + x] === 2) continue;
+      if (get(x, y) !== T_G || zone[y * W + x] === 0 || occ[y * W + x] === 2 || occ[y * W + x] === 5) continue;   // 第 220 項：森林裡的路不放路燈
       if (!(isRoad(x - 1, y) || isRoad(x + 1, y) || isRoad(x, y - 1) || isRoad(x, y + 1))) continue;
       if (noLamp.some(([a, b, c, d]) => x >= a && x <= c && y >= b && y <= d)) continue;
       cand.push([x, y]);
@@ -332,4 +336,16 @@ MG.organicTown = function (G, ) {
       if (get(x, y) !== T_G || get(x + 1, y) !== T_G) continue;
       putCar(x, y); n++;
     }
+    // ⑧ 第 220 項：小鎮形狀外面變成森林（擋路、擋視線）。穿出去的主幹道留著（森林裡的路，通到地圖邊的檢查站）
+    //   緊貼小鎮那兩排：大樹（樹冠每一幀畫）和茂密的灌木叢混在一起；再往外：整片密林（畫圖時用地圖底圖上的樹冠，見 05_maprender.js）
+    //   灌木叢、密林都用「牆」這種格子（走不過去、看不穿）；畫的時候依 land 畫成樹叢，不是水泥牆
+    const fd = new Uint8Array(W * H).fill(255), q = [];
+    for (let i = 0; i < W * H; i++) if (land[i]) { fd[i] = 0; q.push(i); }
+    for (let h = 0; h < q.length; h++) { const i = q[h], x = i % W, y = i / W | 0; if (fd[i] >= 3) continue; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + a, ny = y + b, j = ny * W + nx; if (nx < 0 || ny < 0 || nx >= W || ny >= H || fd[j] !== 255) continue; fd[j] = fd[i] + 1; q.push(j); } }
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+      const i = y * W + x; if (land[i] || isRoad(x, y)) continue;
+      const v = get(x, y); if (!(v === T_G || v === T_TREE || v === T_BUSH)) continue;
+      set(x, y, fd[i] <= 2 && Math.random() < (fd[i] === 1 ? .45 : .3) ? T_TREE : T_WALL);
+    }
+    G.forestDist = fd;                                        // 給封鎖線用（線可以穿過森林，森林本身就擋住了）
   };

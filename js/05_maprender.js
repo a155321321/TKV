@@ -1114,6 +1114,8 @@ const OUT_B = 7;                                              // 牆外畫幾格
 const OUT_VIEW = 2 * TILE;                                    // 鏡頭最多可以往牆外多看幾像素
 // 第 208 項：地圖最外面那一圈（擋路用的牆）
 const isRing = (M, x, y) => x === 0 || y === 0 || x === M.w - 1 || y === M.h - 1;
+// 第 220 項：小鎮形狀外面的密林（格子是牆，畫成灌木叢＋樹冠）
+const isForestWall = (M, i) => !!M.land && !M.land[i] && M.t[i] === T_WALL;
 // 外圍那一格是不是「馬路的出口」：往地圖裡面一格是檢查站的貨櫃、底下是馬路 → 這格畫成柏油路（不畫灌木），路往外延伸
 function edgeExit(M, x, y) {
   if (!isRing(M, x, y) || ((x === 0 || x === M.w - 1) && (y === 0 || y === M.h - 1))) return false;
@@ -1851,7 +1853,7 @@ function renderMapCanvas(M) {
     const i = y * M.w + x, v = M.t[i], X = x * TILE, Y = y * TILE;
     if (v === T_FLOOR || v === T_STAIR || (v === T_FURN && M.fst[i] !== 255)) floorTile(X, Y, M.fst[i]);
     else if (v !== T_WALL) groundTile(X, Y, M.zone[i]);
-    else if (isRing(M, x, y)) groundTile(X, Y, edgeExit(M, x, y) ? 0 : 2);   // 第 208 項：外圍那圈底下是草地（馬路出口是柏油）
+    else if (isRing(M, x, y) || isForestWall(M, i)) groundTile(X, Y, edgeExit(M, x, y) ? 0 : 2);   // 第 208 項：外圍那圈底下是草地（馬路出口是柏油）；第 220 項：小鎮外面的密林也是
   }
   naturalGround(g, M, town, GROUND);                // ①-b 自然地面：深淺斑塊、交界不規則過渡；順便決定雜草、小花、落葉放哪裡
   for (const tk of M.tracks || []) {                // 停在草地、院子上的車：後面一段被壓過的車痕（第 142 項）
@@ -1952,7 +1954,7 @@ function renderMapCanvas(M) {
       const wb = (M.buildings || []).find(b => b.up && b.up.well && x >= b.up.well.c0 && x <= b.up.well.c0 + 4 && y >= b.up.well.r0 && y <= b.up.well.r0 + 3);
       drawStairTile(g, X, Y, M.furn[i] || 32, wb ? y - wb.up.well.r0 - 1 : 0);
     }
-    if (v === T_WALL && isRing(M, x, y)) {          // 第 208 項：外圍那圈不再是水泥牆 → 茂密的灌木叢（馬路出口那幾格不畫，貨櫃擋著）
+    if (v === T_WALL && (isRing(M, x, y) || isForestWall(M, i))) {   // 第 208 項：外圍那圈不再是水泥牆 → 茂密的灌木叢（馬路出口那幾格不畫，貨櫃擋著）；第 220 項：小鎮外面的密林也一樣
       if (!edgeExit(M, x, y)) { g = bctx; hedgeTile(g, X, Y, x, y); g = mainG; }
     } else if (v === T_WALL) {                     // 牆：材質跟著建築（民房磚牆、小木屋木板、其他水泥；第 146 項）
       wallTile(g, X, Y, wallMat[i], x + y);
@@ -2024,6 +2026,17 @@ function renderMapCanvas(M) {
   for (const b of M.buildings || []) if (b.up && b.up.well) drawRails(g, b.up.well);   // 樓梯間的扶手
   for (const b of M.basements || []) drawRails(g, b.up.well);                          // 往地下室的樓梯間也有扶手（第 157 項）
   if (M.hatch) drawHatch(g, M.hatch);   // 野外出生點的地下室出口
+  // 第 220 項：小鎮外面的密林——離小鎮 3 格以上的地方，在灌木叢上面畫一層大樹的樹冠（畫在地圖底圖上，不用每一幀畫）
+  //   3 格以內不畫：樹冠往上、往旁邊伸 2 格多，太近的話會蓋到小鎮裡面（角色走過去時前後順序會錯）
+  if (M.land) {
+    const W = M.w, H = M.h, fd = new Uint8Array(W * H).fill(255), q = [];
+    for (let i = 0; i < W * H; i++) if (M.land[i] || (M.zone[i] === 0 && M.t[i] !== T_WALL)) { fd[i] = 0; q.push(i); }   // 森林裡的路也算（樹冠不要蓋到路上）
+    for (let h = 0; h < q.length; h++) { const i = q[h], x = i % W, y = i / W | 0; if (fd[i] >= 3) continue; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + a, ny = y + b, j = ny * W + nx; if (nx < 0 || ny < 0 || nx >= W || ny >= H || fd[j] !== 255) continue; fd[j] = fd[i] + 1; q.push(j); } }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x; if (fd[i] < 3 || !(isForestWall(M, i) || isRing(M, x, y)) || Math.random() > .42) continue;
+      g.drawImage(canopyImg(rnd(CANOPY_COL.length)), x * TILE - 19 + rnd(5) - 2, y * TILE - 38 + rnd(5) - 2);
+    }
+  }
   if (town) {
     // 路燈
     for (const l of M.lamps) {
