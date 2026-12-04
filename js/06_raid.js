@@ -103,6 +103,7 @@ function newPlayer(L, weapons, x, y) {
 function startRaid(mapId) {
   audio(); FLOOR = null;
   M = genMap(mapId);
+  setupTownLamps();                                          // 第 219 項：路燈壞了幾盞（修復路燈任務、任務完成後的獎勵）
   const L = save.loadout;
   player = newPlayer(L, [L.weapons[0], L.weapons[1]], M.spawn.x, M.spawn.y);
   // 從地下室出口的樓梯走出來：一開始站在樓梯口裡面，轉場打開時走到出生點
@@ -770,6 +771,51 @@ function startPry() {
   R.pry = { i: d.i, t: 0 };
   for (const e of R.enemies) if (e.fl === d.b && e.state === 'patrol' && dist(e, player) < 220) { e.state = 'chase'; e.lastX = player.x; e.lastY = player.y; e.lostT = 0; }   // 撬鎖的聲音：附近的怪物過來
   return true;
+}
+// ===== 第 219 項：修復路燈 =====
+// 地圖產生好之後，重新決定每盞路燈的狀態：
+//   完全不亮（off）：平常 40%；「修復路燈」完成後只剩 15%（少掉的都變成正常亮）。故障冒電光（faulty）一直是 25%
+//   「修復路燈」進行中：故障路燈至少 LAMP_MIN 盞，不夠的話從其他路燈補，每次挑「離已經故障的最遠」的那盞（平均分散在地圖各處）
+const LAMP_MIN = 10, REPAIR_TIME = 2;
+function setupTownLamps() {
+  const L = M.lamps || []; if (!L.length) return;
+  const offP = questDone('fix_lamps') ? .15 : .40;
+  for (const l of L) { const r = Math.random(); l.mode = r < offP ? 'off' : r < offP + .25 ? 'faulty' : 'on'; }
+  if (!lampQuestOn()) return;
+  const F = L.filter(l => l.mode === 'faulty' && !lampBroken(l)), cand = L.filter(l => l.mode !== 'faulty' && !lampBroken(l));
+  while (F.length < LAMP_MIN && cand.length) {
+    let best = 0, bd = -1;
+    cand.forEach((l, i) => { const d = F.length ? Math.min(...F.map(f => Math.hypot(f.x - l.x, f.y - l.y))) : Math.random(); if (d > bd) { bd = d; best = i; } });
+    const l = cand.splice(best, 1)[0]; l.mode = 'faulty'; F.push(l);
+  }
+}
+// 站在哪一盞故障路燈旁邊（只有任務進行中、在地面上才算）
+function nearFaultyLamp() {
+  if (!lampQuestOn() || player.fl) return null;
+  let best = null, bd = 22;
+  for (const l of M.lamps || []) { if (l.mode !== 'faulty' || lampBroken(l)) continue; const d = Math.hypot(l.x - player.x, l.y - player.y); if (d < bd) { bd = d; best = l; } }
+  return best;
+}
+const hasWrench = () => countOf(player.bag, 'wrench') > 0;
+function startRepair() {
+  const l = nearFaultyLamp(); if (!l) return false;
+  if (!hasWrench()) { toast('🔧 需要扳手才能修理（背包裡要有一把）'); beep(220, .08, .05, 'square'); return true; }
+  R.repair = { l, t: 0, hp: player.hp };
+  return true;
+}
+function updateRepair(dt) {
+  if (!R.repair) return;
+  const rp = R.repair;
+  if (!keys.KeyE || nearFaultyLamp() !== rp.l || !hasWrench()) { R.repair = null; return; }        // 放開 E 或走開：中斷
+  if (player.hp < rp.hp) { R.repair = null; toast('被攻擊了，修理中斷！'); return; }              // 被打：中斷
+  rp.t += dt;
+  if ((rp.t * 3 | 0) !== (rp.k || 0)) { rp.k = rp.t * 3 | 0; beep(520 + rnd(80), .04, .04, 'square'); }   // 扳手敲打的聲音
+  if (rp.t >= REPAIR_TIME) {
+    rp.l.mode = 'on'; rp.l.zap = 0; R.repair = null;
+    const tk = curTask(); save.task.prog = Math.min(tk.n, save.task.prog + 1);
+    toast(save.task.prog >= tk.n ? `💡 路燈修好了！${tk.n}/${tk.n}　活著撤離就完成任務` : `💡 路燈修好了 ${save.task.prog}/${tk.n}`);
+    beep(880, .12, .06, 'sine');
+  }
 }
 // ---- U 字樓梯：走到平台上自動換樓層（左邊兩格＝一樓、右邊兩格＝二樓） ----
 // 在哪一棟的樓梯間裡（含平台、兩段樓梯；不含前面的走道）

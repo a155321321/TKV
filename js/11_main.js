@@ -26,6 +26,7 @@ addEventListener('keydown', e => {
       if (d && (!c || Math.hypot(d.x - player.x, d.y - player.y) < dist(c, player))) pickUpDrop(d);
       else if (c) openLoot(c);
       else if (startPry()) { }                                // 地下室鎖住的牢門：按住 E 撬開（第 157 項）
+      else if (startRepair()) { }                             // 第 219 項：故障路燈：按住 E 用扳手修理
       else if (nearHatch()) hatchAsk(!R.hatchAsk);            // 地下室出口：打開／關掉確認框
     }
   }

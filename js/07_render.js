@@ -456,7 +456,7 @@ function updateLampSparks() {
   const night = nightK() > 0;
   for (const l of M.lamps || []) {
     if (l.zap > 0) l.zap = Math.max(0, l.zap - .08);
-    if (!night || l.mode !== 'faulty' || lampBroken(l)) continue;
+    if ((!night && !lampQuestOn()) || l.mode !== 'faulty' || lampBroken(l)) continue;   // 第 219 項：修復路燈任務進行中，白天也會冒電光
     if (Math.abs(l.x - cam.x - VW / 2) > VW || Math.abs(l.y - cam.y - VH / 2) > VH) continue;   // 畫面外的不用算
     // 第 192 項：每次開始亂閃的那一陣一定噴一次（像短路）；平常也隨機噴（大約每 2～3 秒一次）
     const burst = ((performance.now() / 1000 + l.seed) % 5.3) < .7, burstStart = burst && !l.inBurst;
@@ -628,6 +628,14 @@ function drawFog(p, cx, cy, vis, roofMask) {
       zg.addColorStop(0, `rgba(190,220,255,${.5 * l.zap * nk})`); zg.addColorStop(1, 'rgba(190,220,255,0)');
       fctx.fillStyle = zg; fctx.fillRect(zx - 16, zy - 16, 32, 32);
     }
+  }
+  // 第 219 項：修復路燈任務進行中，白天噴電光時也閃一團藍白色的光（遠遠就看得到哪一盞是故障的）
+  if (!base && nk < 1 && lampQuestOn()) for (const l of M.lamps || []) {
+    if (!(l.zap > 0)) continue;
+    const zx = l.x - cx + l.zs * 7, zy = l.y - cy - 20; if (zx < -20 || zy < -20 || zx > VW + 20 || zy > VH + 20) continue;
+    const zg = fctx.createRadialGradient(zx, zy, 0, zx, zy, 14);
+    zg.addColorStop(0, `rgba(210,235,255,${.75 * l.zap * (1 - nk)})`); zg.addColorStop(1, 'rgba(190,220,255,0)');
+    fctx.fillStyle = zg; fctx.fillRect(zx - 14, zy - 14, 28, 28);
   }
   // 電火花畫在黑暗層上面（晚上在黑暗裡也看得到一點一點的亮光）
   if (!base) for (const s of lampSparks) { const a = Math.min(1, s.t / 10); fctx.fillStyle = `rgba(${s.c},${a})`; fctx.fillRect(s.x - cx, s.y - cy, 1, 1); }
@@ -1455,8 +1463,10 @@ function updateHUD() {
   $('prompt').textContent = p.healT > 0 ? ''                 // 治療中：看準心上的紅色圓圈（不再顯示文字）
     : ui.loot || ui.bag ? '' : drCloser ? `[E] 撿起${ITEMS[dr.it.id].name}${dr.it.n > 1 ? ' ×' + dr.it.n : ''}` : c ? `[E] 搜索${c.name}`
     : R.pry ? `撬開牢門中… ${Math.min(99, R.pry.t / PRY_TIME * 100 | 0)}%（放開 E 會中斷）` : nearLockedDoor() ? '[按住 E] 撬開牢門（會發出聲音）'
+    : R.repair ? `🔧 修理路燈中… ${Math.min(99, R.repair.t / REPAIR_TIME * 100 | 0)}%（放開 E 會中斷）` : nearFaultyLamp() ? (hasWrench() ? '[按住 E] 修理故障路燈' : '這盞路燈故障了（需要扳手才能修）')
     : nearHatch() && !R.hatchAsk ? '[E] 回到地下室（撤離）' : '';
   updatePry(Math.min(.05, frameDt));                          // 第 157 項：撬牢門
+  updateRepair(Math.min(.05, frameDt));                       // 第 219 項：修路燈
   if (ui.loot && keys.KeyF) {                                 // 第 181 項：按住 F → 每 0.15 秒拿下一個，拿不到就停
     R.fHold = (R.fHold || 0) + Math.min(.05, frameDt);
     if (R.fHold >= .15) { R.fHold = 0; if (!lootTakeNext()) keys.KeyF = false; }
@@ -1469,7 +1479,8 @@ function updateHUD() {
   $('burnFx').style.opacity = p.burn > 0 ? (.45 + Math.sin(performance.now() / 90) * .15).toFixed(2) : 0;   // 著火：邊緣橘色閃爍
   const tk = curTask();
   $('taskInfo').textContent = !tk ? '' : `📋 ${tk.name}` + (tk.type === 'wip' ? '（製作中，回藏身處找浣熊跳過）' : tk.type === 'deliver' ? '（回藏身處交付）'
-    : tk.type === 'killExtract' ? (save.task.prog >= tk.n ? '　擊殺完成 → 活著撤離' : `　擊殺 ${save.task.prog}/${tk.n}`) : `　${save.task.prog}/${tk.n}`);
+    : tk.type === 'killExtract' ? (save.task.prog >= tk.n ? '　擊殺完成 → 活著撤離' : `　擊殺 ${save.task.prog}/${tk.n}`)
+    : tk.type === 'repairExtract' ? (save.task.prog >= tk.n ? '　修理完成 → 活著撤離' : `　修好路燈 ${save.task.prog}/${tk.n}${countOf(p.bag, 'wrench') ? '' : '（沒帶扳手）'}`) : `　${save.task.prog}/${tk.n}`);
 }
 
 // 第 187 項：地圖的「底圖」（地面＋屋頂＋建築名稱＋圖例）只在大小改變時畫一次，存起來；每一幀只重畫會動的標記

@@ -40,15 +40,19 @@ function questOnKill(e) {
 // 成功撤離時（finishRaid 呼叫）
 function questOnExtract() {
   const tk = curTask(); if (tk && tk.type === 'extract' && save.task.prog < tk.n) save.task.prog++;
-  if (tk && tk.type === 'killExtract' && save.task.prog >= tk.n) save.task.ext = true;   // 擊殺數夠了＋成功撤離 → 可以交任務
+  if (tk && (tk.type === 'killExtract' || tk.type === 'repairExtract') && save.task.prog >= tk.n) save.task.ext = true;   // 擊殺／修理數夠了＋成功撤離 → 可以交任務
 }
+// 第 219 項：某個任務做完了沒（用任務做到哪裡來算）
+const questDone = id => { const i = TASKS.findIndex(t => t.id === id); return i >= 0 && i < taskIndex(); };
+// 第 219 項：「修復路燈」進行中、還沒修夠
+const lampQuestOn = () => { const tk = curTask(); return !!tk && tk.type === 'repairExtract' && save.task.prog < tk.n; };
 
 // 目前的任務能不能領獎（CRT 螢幕的按鈕、領獎時都用這個判斷）
 function questCanClaim(tk = curTask()) {
   if (!tk) return false;
   if (tk.type === 'wip') return true;                       // 第 218 項：製作中的任務，隨時可以跳過
   if (tk.type === 'deliver') return tk.items.every(([id, n]) => countHome(id) >= n);
-  if (tk.type === 'killExtract') return save.task.prog >= tk.n && !!save.task.ext;
+  if (tk.type === 'killExtract' || tk.type === 'repairExtract') return save.task.prog >= tk.n && !!save.task.ext;
   return save.task.prog >= tk.n;
 }
 
