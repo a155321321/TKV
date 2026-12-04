@@ -1122,17 +1122,45 @@ function edgeExit(M, x, y) {
   const ix = x === 0 ? 1 : x === M.w - 1 ? M.w - 2 : x, iy = y === 0 ? 1 : y === M.h - 1 ? M.h - 2 : y, i = iy * M.w + ix;
   return M.zone[i] === 0 && M.t[i] === T_FURN && M.furn[i] >= FURN.CONTAINER_H && M.furn[i] <= FURN.CONTAINER_V2;
 }
-// 外圍那一格畫成茂密的灌木叢（取代原本的水泥牆）：底下一層深色、上面一團一團的葉子往上隆起，深淺不一；畫在「擋路的那層」（黑色描邊）
-function hedgeTile(g, X, Y, x, y) {
-  const R_ = (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(a, b, w, h); };
-  const h = (x * 31 + y * 17) % 7;
-  R_(X, Y + 3, TILE, 13, '#14281a');                                         // 底下連成一片（相鄰的格子接起來，看不出一格一格）
-  R_(X, Y + 5, TILE, 9, '#1e3c24');
-  for (const [bx, by, bw, bh] of [[0, -2 + h % 3, 7, 8], [5, -3 + h % 2, 7, 9], [10, -1 + (h >> 1) % 2, 6, 7]]) {   // 三團葉子（高低不一，往上隆起到旁邊那格一點）
-    R_(X + bx, Y + by, bw, bh, '#14281a'); R_(X + bx + 1, Y + by + 1, bw - 2, bh - 2, '#24482c'); R_(X + bx + 1, Y + by + 1, 3, 2, '#33603a');
+// 外圍那一格、小鎮外面的密林畫成茂密的灌木叢（取代原本的水泥牆）；畫在「擋路的那層」（黑色描邊）
+// 第 223 項：改得圓滑——看上下左右哪幾邊也是樹叢：接著的那邊整片連過去（看不出一格一格），
+//   露在外面的那邊是圓的（中間一個大圓，轉角自然變圓），外緣再長幾團小葉叢，輪廓高低起伏、不是直線
+function hedgeTile(g, X, Y, x, y, M) {
+  const W = M.w, H = M.h;
+  const bushy = (tx, ty) => {                                                 // 這一格也算樹叢嗎（地圖外面、外圍那圈、小鎮外面的密林和大樹）
+    if (tx < 0 || ty < 0 || tx >= W || ty >= H) return true;
+    const i = ty * W + tx, v = M.t[i];
+    if (v === T_WALL) return isRing(M, tx, ty) ? !edgeExit(M, tx, ty) : isForestWall(M, i);
+    return v === T_TREE && !!M.land && !M.land[i];
+  };
+  const n = bushy(x, y - 1), s = bushy(x, y + 1), w = bushy(x - 1, y), e = bushy(x + 1, y);
+  const h = (x * 73 + y * 37) & 1023, rnd2 = k => ((h * (k + 3) * 2654435761) >>> 0) % 1000 / 1000;
+  const disc = (cx, cy, r, c) => { g.fillStyle = c; for (let dy = -r; dy <= r; dy++) { const hw = Math.round(Math.sqrt(r * r - dy * dy)); g.fillRect(cx - hw, cy + dy, hw * 2 + 1, 1); } };
+  const shape = (c, ins) => {                                                 // 樹叢的外形（ins：往裡縮幾像素，畫裡面那層顏色用）
+    disc(X + 8, Y + 8, 8 - ins, c);
+    g.fillStyle = c;
+    if (w) g.fillRect(X, Y + ins + (n ? -ins : 0), 8, 16 - ins * (n ? 1 : 2) + (s ? ins : 0));
+    if (e) g.fillRect(X + 8, Y + ins + (n ? -ins : 0), 8, 16 - ins * (n ? 1 : 2) + (s ? ins : 0));
+    if (n) g.fillRect(X + ins + (w ? -ins : 0), Y, 16 - ins * (w ? 1 : 2) + (e ? ins : 0), 8);
+    if (s) g.fillRect(X + ins + (w ? -ins : 0), Y + 8, 16 - ins * (w ? 1 : 2) + (e ? ins : 0), 8);
+  };
+  if (!s) { g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(X + 2, Y + 14, 12, 3); }      // 露在外面的下緣：地上一點影子
+  shape('#14281a', 0);
+  // 露在外面的那幾邊：多長幾團小葉叢（往外鼓出來一點，輪廓高低起伏）
+  const lumps = [];
+  if (!n) lumps.push([3 + rnd2(1) * 3 | 0, 1 - (rnd2(2) * 2 | 0)], [10 + rnd2(3) * 3 | 0, 0 - (rnd2(4) * 2 | 0)]);
+  if (!w) lumps.push([1, 5 + rnd2(5) * 5 | 0]);
+  if (!e) lumps.push([15, 5 + rnd2(6) * 5 | 0]);
+  for (const [lx, ly] of lumps) disc(X + lx, Y + ly, 3, '#14281a');
+  shape('#1e3c24', 1);
+  for (const [lx, ly] of lumps) disc(X + lx, Y + ly, 2, '#24482c');
+  // 裡面幾團比較亮的葉子＋亮點（左上受光）
+  for (let k = 0; k < 3; k++) {
+    const cx = X + 4 + (rnd2(10 + k) * 8 | 0), cy = Y + 4 + (rnd2(20 + k) * 8 | 0);
+    disc(cx, cy, 2 + (k & 1), '#24482c'); g.fillStyle = '#33603a'; g.fillRect(cx - 1, cy - 2, 2, 1);
   }
-  for (let k = 0; k < 6; k++) { g.fillStyle = k % 3 ? '#2e5634' : (k % 2 ? '#46784a' : '#16301c'); g.fillRect(X + ((x * 7 + y * 13 + k * 5) % 15), Y + 3 + ((x * 3 + y * 11 + k * 7) % 11), 1, 1); }
-  if (h === 3) { R_(X + 6, Y + 11, 2, 5, '#3a2614'); R_(X + 6, Y + 11, 1, 5, '#5a3c22'); }   // 偶爾露出一截樹枝
+  for (let k = 0; k < 5; k++) { g.fillStyle = k % 3 ? '#2e5634' : (k % 2 ? '#46784a' : '#16301c'); g.fillRect(X + 3 + (rnd2(30 + k) * 10 | 0), Y + 3 + (rnd2(40 + k) * 10 | 0), 1, 1); }
+  if (h % 9 === 3 && !s) { g.fillStyle = '#3a2614'; g.fillRect(X + 6, Y + 11, 2, 4); g.fillStyle = '#5a3c22'; g.fillRect(X + 6, Y + 11, 1, 4); }   // 偶爾露出一截樹枝
 }
 function renderOutside(M) {
   const B = OUT_B, W = M.w, H = M.h, OW = (W + 2 * B) * TILE, OH = (H + 2 * B) * TILE;
@@ -1955,11 +1983,12 @@ function renderMapCanvas(M) {
       drawStairTile(g, X, Y, M.furn[i] || 32, wb ? y - wb.up.well.r0 - 1 : 0);
     }
     if (v === T_WALL && (isRing(M, x, y) || isForestWall(M, i))) {   // 第 208 項：外圍那圈不再是水泥牆 → 茂密的灌木叢（馬路出口那幾格不畫，貨櫃擋著）；第 220 項：小鎮外面的密林也一樣
-      if (!edgeExit(M, x, y)) { g = bctx; hedgeTile(g, X, Y, x, y); g = mainG; }
+      if (!edgeExit(M, x, y)) { g = bctx; hedgeTile(g, X, Y, x, y, M); g = mainG; }
     } else if (v === T_WALL) {                     // 牆：材質跟著建築（民房磚牆、小木屋木板、其他水泥；第 146 項）
       wallTile(g, X, Y, wallMat[i], x + y);
     } else if (v === T_TREE) {                     // 大樹的樹幹（樹冠每一幀另外畫在角色上面）：粗樹幹＋樹根（擋路 → 黑色描邊）
       g = bctx;
+      if (M.land && !M.land[i]) hedgeTile(g, X, Y, x, y, M);   // 第 223 項：小鎮外面森林裡的大樹，底下也長滿灌木（樹叢連成一片，不留空洞）
       R_(X + 4, Y + 14, 9, 2, 'rgba(0,0,0,.3)');
       R_(X + 5, Y, 6, 15, '#2a1c10'); R_(X + 6, Y, 4, 15, '#5a3c22'); R_(X + 6, Y, 1, 15, '#7a5430');
       R_(X + 3, Y + 12, 3, 3, '#4a3018'); R_(X + 10, Y + 13, 3, 2, '#4a3018');

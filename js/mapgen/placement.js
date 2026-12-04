@@ -435,7 +435,8 @@ MG.clearAndConnect = function (G) {
     if (Math.hypot(dx, dy) <= 3.6 && get(e.tx + dx, e.ty + dy) === T_TREE) set(e.tx + dx, e.ty + dy, T_G);
   // 第 121 項：一叢一叢的樹 → 只留一部分變成「大樹」（樹幹 1 格＋上面 3×2 的樹冠），其他變成灌木叢（擋視線、不擋子彈、可以穿過去但比較慢）
   // 單獨一棵的樹照樣是大樹
-  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) if (get(x, y) === T_TREE) {
+  // 第 223 項：小鎮外面森林裡的樹不換（換成灌木會變成森林邊緣一個個方塊、可以走進去的小洞）
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) if (get(x, y) === T_TREE && !(G.land && !G.land[y * W + x])) {
     let n = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if ((a || b) && get(x + a, y + b) === T_TREE) n++;
     if (n >= 2 && Math.random() < .65) set(x, y, T_BUSH);
   }
