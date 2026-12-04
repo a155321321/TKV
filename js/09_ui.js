@@ -261,7 +261,8 @@ function renderNpc() {
     if (!tk) body += say(['該做的都做完了。謝謝你，夥伴。']);
     else {
       const can = questCanClaim(tk);
-      body += `<div class="sub">📋 ${tk.name}</div>` + say(can ? ['看起來你辦到了？讓我看看。'] : TASK_TALK[tk.id] || [tk.desc])
+      const ch = chapterInfo();
+      body += `<div class="sub">📋 ${ch.name}　${ch.n}／${ch.total}・<b>${tk.name}</b></div>` + say(can ? ['看起來你辦到了？讓我看看。'] : TASK_TALK[tk.id] || [tk.desc])
         + taskConds(tk).map(([t, ok]) => `<div class="sub">　・${t} ${ok ? '<span style="color:#7dff9a">✔</span>' : ''}</div>`).join('')
         + `<div class="sub">　獎勵：${taskReward(tk)}${tk.type === 'deliver' ? '（倉庫＋背包的物品都算）' : ''}</div>`
         + (can ? `<button class="big" data-act="claim" style="margin-top:8px">${tk.type === 'deliver' ? '📦 交付物品' : '✅ 回報任務'}</button>　` : '');
@@ -274,13 +275,15 @@ function renderNpc() {
 // --- 中央：CRT 螢幕（任務紀錄） ---
 function renderCRT() {
   const tk = curTask();
-  const list = TASKS.map((t, i) => i < taskIndex() ? `<div class="dim">[完成] ${t.name}</div>`
-    : i === taskIndex() ? `<div><b>[進行] ${t.name}</b></div>` : `<div class="dim">[鎖定] ？？？？</div>`).join('');
+  const chHead = t => { const c = CHAPTERS.find(c => c.from === t.id); return c ? `<div class="dim" style="margin-top:4px">── ${c.name} ──</div>` : ''; };   // 第 216 項：章節標題
+  const list = TASKS.map((t, i) => chHead(t) + (i < taskIndex() ? `<div class="dim">[完成] ${t.name}</div>`
+    : i === taskIndex() ? `<div><b>[進行] ${t.name}</b></div>` : `<div class="dim">[鎖定] ？？？？</div>`)).join('');
   let detail;
   if (!tk) detail = `<div>&gt; 所有任務已完成。你已經逃離了這個地區。</div>`;
   else {   // 第 215 項：這裡只能看，任務找浣熊回報
     const cond = taskConds(tk).map(([t, ok]) => `<div>  - ${t} ${ok ? '[OK]' : ''}</div>`).join(''), can = questCanClaim(tk);
-    detail = `<div>&gt; 任務 ${taskIndex() + 1}/${TASKS.length}：<b>${tk.name}</b></div><div style="margin:4px 0">${tk.desc}</div>${cond}
+    const ch = chapterInfo();
+    detail = `<div>&gt; ${ch.name}　${ch.n}／${ch.total}：<b>${tk.name}</b></div><div style="margin:4px 0">${tk.desc}</div>${cond}
       <div class="dim" style="margin-top:4px">獎勵：${taskReward(tk)}${tk.type === 'deliver' ? '　（倉庫＋背包的物品都算）' : ''}</div>
       <div style="margin-top:8px">&gt; ${npcDown() ? (can ? '東西找到了，拿去給門口的浣熊' : '找到之後，拿去給門口的浣熊') : can ? '條件達成，去找浣熊回報' : '完成後去找浣熊回報'}</div>`;
   }

@@ -15,6 +15,15 @@ const lockTask = key => { const i = TASKS.findIndex(t => (t.unlock || []).includ
 const isOpen = key => !lockTask(key);
 const lockMsg = key => { const t = lockTask(key); return t ? `完成任務「${t.name}」後開放` : ''; };
 
+// 第 216 項：目前任務在第幾章、這一章的第幾個 → { name, n（第幾個）, total（這一章幾個任務） }；全部完成時回傳 null
+function chapterInfo() {
+  const i = taskIndex(); if (i < 0 || i >= TASKS.length) return null;
+  const starts = CHAPTERS.map(c => TASKS.findIndex(t => t.id === c.from));
+  let c = 0; while (c + 1 < starts.length && starts[c + 1] <= i) c++;
+  const end = c + 1 < starts.length ? starts[c + 1] : TASKS.length;
+  return { name: CHAPTERS[c].name, n: i - starts[c] + 1, total: end - starts[c] };
+}
+
 // 打死一隻怪物時（killEnemy 呼叫）
 function questOnKill(e) {
   const tk = curTask();

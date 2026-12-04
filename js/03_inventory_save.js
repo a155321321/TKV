@@ -115,6 +115,8 @@ function fixSave(s) {
   // 每次讀檔都補：新增的設施等級從 0 開始（以後 FACILITIES 加新設施，舊存檔不用另外升級）
   s.fac = s.fac || {}; for (const k in FACILITIES) if (s.fac[k] == null) s.fac[k] = 0;
   s.talents = s.talents || {};
+  // 第 216 項：停在已經拿掉的任務上 → 改接 REMOVED_TASKS 指定的任務（進度歸零），不會卡住
+  if (s.task && REMOVED_TASKS[s.task.id]) s.task = { id: REMOVED_TASKS[s.task.id], prog: 0, ext: false };
   sanitizeItems(s);
   return s;
 }
