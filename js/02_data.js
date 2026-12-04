@@ -317,7 +317,8 @@ const TASKS = [
   //   prog 用「位元」記哪幾個去過了（第 1 個＝1、第 2 個＝2、第 3 個＝4）；任務進行中，槍械室的槍械櫃一定有一把好槍（見 06_raid.js 的 setupPolice）
   { id: 'police', name: '探索警察局', desc: '到廢棄小鎮的警察局，走進槍械室、證物室和地下室的拘留室看看，然後活著撤離。可以分好幾趟完成。', type: 'visitExtract',
     places: [['armory', '槍械室'], ['evidence', '證物室'], ['cells', '地下室拘留室']], note: '槍械室裡一定有一把好槍', reward: {} },
-  { id: 'warehouse_boss', name: '清除倉庫菁英', desc: '打倒廢棄小鎮大倉庫裡面的巨型晶殼獸。', type: 'wip', reward: {}, unlock: ['forest'] },   // 第一章的最後一關：打贏才開放北方林場
+  // where（第 222 項）：只算守在那裡的怪物（warehouse＝廢棄大倉庫裡的巨型晶殼獸；被引到外面才打倒也算，見 06_raid.js 的 setupWarehouseBoss）
+  { id: 'warehouse_boss', name: '清除倉庫菁英', desc: '打倒守在廢棄小鎮大倉庫裡的巨型晶殼獸（倉庫菁英）。', type: 'kill', target: 'heavy', where: 'warehouse', map: 'town', n: 1, reward: {}, unlock: ['forest'] },   // 第一章的最後一關：打贏才開放北方林場
   // ---- 第二章：北方林場 ----
   { id: 'scout_camp', name: '營地偵查', desc: '在北方林場消滅 1 隻巨型晶殼獸。', type: 'kill', target: 'heavy', map: 'forest', n: 1, reward: { money: 800, items: [['ammo_r', 60]] } },
   { id: 'lost_radio', name: '失落的無線電', desc: '北方林場營地中央的保險箱裡有一台軍用無線電。把它帶回來。', type: 'deliver', items: [['radio', 1]], reward: { money: 500 } },
@@ -334,7 +335,7 @@ const TASK_TALK = {
   fix_lamps:  ['晚上外面一片漆黑，很多路燈都壞了，有的還在冒電光。', '帶把扳手去小鎮，修好 5 盞冒電光的路燈，然後活著回來。', '扳手可以跟我買，倉庫的工具箱裡偶爾也撿得到。', '路燈亮了，晚上出門會安全很多。'],
   clear_dogs: ['跳跳凝膠在附近亂竄，晚上吵得我睡不著。', '去打倒 4 隻。牠們留下的碎片，我想拿來研究看看。'],
   police:     ['警察局裡也許還留著武器和線索。', '去槍械室、證物室，還有地下室的拘留室看看，然後活著回來。'],
-  warehouse_boss: ['小鎮的大倉庫裡，住著一隻巨型晶殼獸。', '打倒牠，就證明你準備好往北走了。'],
+  warehouse_boss: ['小鎮的大倉庫裡，住著一隻巨型晶殼獸。', '打倒牠，就證明你準備好往北走了。', '把牠引出倉庫再打倒也算數，別硬碰硬。'],
   parts:      ['發電機壞了，沒電什麼都做不了。', '帶 3 個機械零件和 2 顆電池回來，我來修。', '修好了，角落那台 3D 列印機也能動了。'],
   scout_camp: ['北方林場有個營地，聽說有一隻巨型晶殼獸守在那裡。', '去把牠解決掉，我們才能靠近營地。'],
   lost_radio: ['營地中央的保險箱裡，有一台軍用無線電。', '把它帶回來，我們就有機會聯絡外面的人。'],

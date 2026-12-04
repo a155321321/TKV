@@ -128,6 +128,7 @@ function startRaid(mapId) {
     }
   }
   for (const g of M.guards || []) R.enemies.push(makeEnemy(g.type, g.x, g.y));   // 超市、辦公室、公園的固定守衛
+  setupWarehouseBoss();                                      // 第 222 項：倉庫裡的巨型晶殼獸＝倉庫菁英
   for (const b of M.buildings) if (b.up) for (const g of b.up.guards) { const e = makeEnemy(g.type, g.x, g.y); e.fl = b; R.enemies.push(e); }   // 二樓的守衛
   for (const bs of M.basements || []) for (const g of bs.up.guards) { const e = makeEnemy(g.type, g.x, g.y); e.fl = bs; R.enemies.push(e); }   // 地下室的守衛（第 157 項）
   if (M.camp) {   // 林場營地的守衛
@@ -846,6 +847,22 @@ function setupPolice() {
     if (!lockers.length || lockers.some(c => c.items.some(it => it.id === 'shotgun' || it.id === 'rifle'))) continue;
     const g = Math.random() < .5 ? 'shotgun' : 'rifle', it = makeItem(g); it.mag = WEAPONS[g].mag;
     addItem(lockers[0].items, it);
+  }
+}
+// ===== 第 222 項：清除倉庫菁英 =====
+// 守在廢棄大倉庫裡面的巨型晶殼獸標成 where: 'warehouse'（被引到倉庫外面才打倒也算）。
+// 「清除倉庫菁英」進行中、倉庫裡剛好沒有（守衛沒放成功）時，在倉庫中間補一隻
+function setupWarehouseBoss() {
+  const W = (M.buildings || []).filter(b => b.type === 'warehouse'); if (!W.length) return;
+  const inWh = e => W.find(b => inRect(Math.floor(e.x / TILE), Math.floor(e.y / TILE), [b.x, b.y, b.x + b.w - 1, b.y + b.h - 1]));
+  for (const e of R.enemies) if (e.type === 'heavy' && !e.fl && inWh(e)) e.where = 'warehouse';
+  const tk = curTask();
+  if (!tk || tk.where !== 'warehouse' || R.enemies.some(e => e.where === 'warehouse')) return;
+  const b = W[0];
+  for (let k = 0; k < 200; k++) {
+    const x = b.x + 1 + rnd(b.w - 2), y = b.y + 1 + rnd(b.h - 2);
+    if (M.t[y * M.w + x] !== T_FLOOR) continue;
+    const e = makeEnemy('heavy', x * TILE + 8, y * TILE + 8); e.where = 'warehouse'; R.enemies.push(e); return;
   }
 }
 // ---- U 字樓梯：走到平台上自動換樓層（左邊兩格＝一樓、右邊兩格＝二樓） ----

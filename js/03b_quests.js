@@ -32,8 +32,9 @@ function questOnKill(e) {
     save.task.prog++; toast(save.task.prog >= tk.n ? `任務「${tk.name}」擊殺完成！活著撤離就完成任務` : `任務「${tk.name}」擊殺 ${save.task.prog}/${tk.n}`);
   }
   // kill：消滅指定種類（可以限定地圖：tk.map 填 MAPS 的 id）
-  if (tk && tk.type === 'kill' && tk.target === e.type && (tk.map === undefined || tk.map === MAPS[R.mapId].id) && save.task.prog < tk.n) {
-    save.task.prog++; toast(`任務「${tk.name}」進度 ${save.task.prog}/${tk.n}`);
+  if (tk && tk.type === 'kill' && tk.target === e.type && (tk.map === undefined || tk.map === MAPS[R.mapId].id) && (tk.where === undefined || e.where === tk.where) && save.task.prog < tk.n) {
+    save.task.prog++;
+    toast(tk.where && save.task.prog >= tk.n ? `💥 倉庫菁英倒下了！回藏身處找浣熊回報` : `任務「${tk.name}」進度 ${save.task.prog}/${tk.n}`);   // 第 222 項
   }
 }
 
