@@ -250,7 +250,7 @@ function renderCRT() {
       cond = `<div>  - 消滅怪物 ${save.task.prog}/${tk.n} ${save.task.prog >= tk.n ? '[OK]' : ''}</div><div>  - 之後活著撤離 ${save.task.ext ? '[OK]' : ''}</div>`;
       can = questCanClaim(tk);
     } else { cond = `<div>  - 進度 ${save.task.prog}/${tk.n} ${save.task.prog >= tk.n ? '[OK]' : ''}</div>`; can = questCanClaim(tk); }
-    const rw = tk.final ? '逃離地區（通關）' : [tk.reward.money ? '$' + tk.reward.money : '', ...(tk.reward.items || []).map(([id, n]) => `${ITEMS[id].name} ×${n}`)].filter(Boolean).join('、');
+    const rw = tk.final ? '逃離地區（通關）' : [...(tk.unlock || []).map(k => `開放${UNLOCK_NAME[k]}`), tk.reward.money ? '$' + tk.reward.money : '', ...(tk.reward.items || []).map(([id, n]) => `${ITEMS[id].name} ×${n}`)].filter(Boolean).join('、');
     detail = `<div>&gt; 任務 ${taskIndex() + 1}/${TASKS.length}：<b>${tk.name}</b></div><div style="margin:4px 0">${tk.desc}</div>${cond}
       <div class="dim" style="margin-top:4px">獎勵：${rw}${tk.type === 'deliver' ? '　（倉庫＋背包的物品都算）' : ''}</div>
       <button data-act="claim" ${can ? '' : 'disabled'} style="margin-top:8px">${tk.type === 'deliver' ? '&gt; 交付物品' : '&gt; 領取獎勵'}</button>`;
@@ -298,9 +298,11 @@ function renderSleep() {
 }
 // --- 中央：地下室出口（出擊前確認） ---
 let selectedMap = 0;
+const mapLocked = m => m.locked || !isOpen(m.id);           // 第 213 項：還沒做到解鎖任務的地圖也算鎖住
 function renderExit() {
   const p = player;
-  const maps = MAPS.map((m, i) => `<div class="mapCard ${m.locked ? 'lock' : ''} ${i === selectedMap ? 'sel' : ''}" data-act="map" data-i="${i}"><b>${m.name}</b><span>${m.desc}</span></div>`).join('');
+  if (mapLocked(MAPS[selectedMap])) selectedMap = 0;
+  const maps = MAPS.map((m, i) => `<div class="mapCard ${mapLocked(m) ? 'lock' : ''} ${i === selectedMap ? 'sel' : ''}" data-act="map" data-i="${i}"><b>${m.name}</b><span>${!m.locked && !isOpen(m.id) ? lockMsg(m.id) : m.desc}</span></div>`).join('');
   const val = [...p.weapons.filter(Boolean), ...(p.pack ? [p.pack] : []), ...p.bag.filter(Boolean)].reduce((s, it) => s + itemValue(it), 0);
   const warns = [];
   if (!p.weapons.some(Boolean)) warns.push('⚠️ 你沒有裝備任何武器！');
@@ -491,7 +493,7 @@ const ACTIONS = {
     if (!tk) { toast('任務條件還沒達成'); return; }           // 第 5 步補上的檢查：原本只靠按鈕變灰擋住
     beep(1000, .2, .08, 'sine');
     if (tk.final) { syncLoadout(); writeSave(); showVictory(); return STOP; }
-    toast(`完成任務「${tk.name}」！`);
+    toast(`完成任務「${tk.name}」！` + (tk.unlock ? `　🔓 開放：${tk.unlock.map(k => UNLOCK_NAME[k]).join('、')}` : ''));
   },
   talent(el) {
     const k = el.dataset.k;
@@ -510,7 +512,7 @@ const ACTIONS = {
     if (talentSpent() <= 0 || save.money < respecCost()) { toast('錢不夠，不能重置天賦'); return; }
     save.money -= respecCost(); save.talents = {}; toast('天賦已重置');
   },
-  map(el, i) { if (!MAPS[i].locked) selectedMap = i; },
+  map(el, i) { if (!mapLocked(MAPS[i])) selectedMap = i; },
   go() {   // 出發：關掉視窗 → 黑幕縮到角色身上 → 全黑時載入地圖 → 從角色身上擴大
     syncLoadout(); writeSave(); closeWindows(); const id = selectedMap;
     irisClose(() => startLoading(id)); return STOP;          // 第 196 項：全黑之後先播約 1 秒的讀取畫面，再載入地圖
@@ -798,7 +800,7 @@ function openStation(id) {
 }
 function homeKey(code) {
   if (code === 'Escape') closeWindows();
-  else if (code === 'KeyE') { if (ui.panel) closeWindows(); else { const s = nearestStation(); if (s) openStation(s.id); } }
+  else if (code === 'KeyE') { if (ui.panel) closeWindows(); else { const s = nearestStation(); if (s && !isOpen(s.id)) { toast(junkMsg(s.id)); beep(220, .08, .05, 'square'); } else if (s) openStation(s.id); } }
   else if (code === 'Tab') { const open = ui.view; closeWindows(); if (!open) { ui.view = true; show('rightPanel'); refreshPanels(); } }
   else if (anyUI()) return;
   else if (code === 'Space') startRoll();

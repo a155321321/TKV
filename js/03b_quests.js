@@ -8,6 +8,13 @@
 const countHome = id => countOf(save.stash, id) + countOf(player.bag, id);
 function takeHome(id, n) { const got = takeFrom(save.stash, id, n); if (got < n) takeFrom(player.bag, id, n - got); }
 
+// ===== 第 213 項：藏身處設備、地圖上鎖 =====
+// 任務的 unlock 寫了某個 key → 那個任務完成以前，key 是鎖住的。用「任務做到哪裡」來算，所以舊存檔做到後面的，前面的自動開放
+const UNLOCK_NAME = { shop: '商人', range: '靶場', lab: '藥水研究台', printer: '3D 列印機', forest: '北方林場' };
+const lockTask = key => { const i = TASKS.findIndex(t => (t.unlock || []).includes(key)); return i >= 0 && i >= taskIndex() ? TASKS[i] : null; };
+const isOpen = key => !lockTask(key);
+const lockMsg = key => { const t = lockTask(key); return t ? `完成任務「${t.name}」後開放` : ''; };
+
 // 打死一隻怪物時（killEnemy 呼叫）
 function questOnKill(e) {
   const tk = curTask();
