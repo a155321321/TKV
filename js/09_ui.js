@@ -237,12 +237,13 @@ function renderPrinter() {
 
 // --- 任務進度（浣熊的對話、CRT 任務紀錄共用；第 215 項整理）：回傳 [[文字, 是否達成], ...] ---
 function taskConds(tk) {
+  if (tk.type === 'wip') return [['🚧 這個任務還在製作中，可以先跳過', false]];
   if (tk.type === 'deliver') return tk.items.map(([id, n]) => [`${ITEMS[id].name} ${Math.min(countHome(id), n)}/${n}`, countHome(id) >= n]);
   if (tk.type === 'killExtract') return [[`消滅怪物 ${save.task.prog}/${tk.n}`, save.task.prog >= tk.n], ['之後活著撤離', !!save.task.ext]];
   return [[`進度 ${save.task.prog}/${tk.n}`, save.task.prog >= tk.n]];
 }
 const taskReward = tk => tk.final ? '逃離地區（通關）'
-  : [...(tk.unlock || []).map(k => `開放${UNLOCK_NAME[k]}`), tk.reward.money ? '$' + tk.reward.money : '', ...(tk.reward.items || []).map(([id, n]) => `${ITEMS[id].name} ×${n}`)].filter(Boolean).join('、');
+  : [...(tk.unlock || []).map(k => `開放${UNLOCK_NAME[k]}`), tk.note || '', tk.reward.money ? '$' + tk.reward.money : '', ...(tk.reward.items || []).map(([id, n]) => `${ITEMS[id].name} ×${n}`)].filter(Boolean).join('、');
 
 // --- 中央：和浣熊說話 ---
 // 第 214 項：浣熊倒在樓梯口，要拿抗生素救他；第 215 項：救活後在櫃台後面，任務都找他接、找他回報，也可以從這裡看商品
@@ -260,12 +261,12 @@ function renderNpc() {
     body = ui.npcSay ? say(ui.npcSay) + '<div class="dim" style="margin:8px 0">──────────</div>' : '';
     if (!tk) body += say(['該做的都做完了。謝謝你，夥伴。']);
     else {
-      const can = questCanClaim(tk);
+      const can = questCanClaim(tk), wip = tk.type === 'wip';
       const ch = chapterInfo();
-      body += `<div class="sub">📋 ${ch.name}　${ch.n}／${ch.total}・<b>${tk.name}</b></div>` + say(can ? ['看起來你辦到了？讓我看看。'] : TASK_TALK[tk.id] || [tk.desc])
+      body += `<div class="sub">📋 ${ch.name}　${ch.n}／${ch.total}・<b>${tk.name}</b></div>` + say(can && !wip ? ['看起來你辦到了？讓我看看。'] : TASK_TALK[tk.id] || [tk.desc])
         + taskConds(tk).map(([t, ok]) => `<div class="sub">　・${t} ${ok ? '<span style="color:#7dff9a">✔</span>' : ''}</div>`).join('')
         + `<div class="sub">　獎勵：${taskReward(tk)}${tk.type === 'deliver' ? '（倉庫＋背包的物品都算）' : ''}</div>`
-        + (can ? `<button class="big" data-act="claim" style="margin-top:8px">${tk.type === 'deliver' ? '📦 交付物品' : '✅ 回報任務'}</button>　` : '');
+        + (can ? `<button class="big" data-act="claim" style="margin-top:8px">${wip ? '⏭ 先跳過' : tk.type === 'deliver' ? '📦 交付物品' : '✅ 回報任務'}</button>　` : '');
     }
     body += `<button data-act="npcShop" style="margin-top:8px">🛒 看看商品</button>`;
   }
@@ -285,7 +286,7 @@ function renderCRT() {
     const ch = chapterInfo();
     detail = `<div>&gt; ${ch.name}　${ch.n}／${ch.total}：<b>${tk.name}</b></div><div style="margin:4px 0">${tk.desc}</div>${cond}
       <div class="dim" style="margin-top:4px">獎勵：${taskReward(tk)}${tk.type === 'deliver' ? '　（倉庫＋背包的物品都算）' : ''}</div>
-      <div style="margin-top:8px">&gt; ${npcDown() ? (can ? '東西找到了，拿去給門口的浣熊' : '找到之後，拿去給門口的浣熊') : can ? '條件達成，去找浣熊回報' : '完成後去找浣熊回報'}</div>`;
+      <div style="margin-top:8px">&gt; ${npcDown() ? (can ? '東西找到了，拿去給門口的浣熊' : '找到之後，拿去給門口的浣熊') : tk.type === 'wip' ? '製作中，可以找浣熊先跳過' : can ? '條件達成，去找浣熊回報' : '完成後去找浣熊回報'}</div>`;
   }
   $('centerWin').innerHTML = `<div>C:\\&gt; TASKLOG.EXE <span class="cur">█</span></div><div class="dim">========================================</div>
     ${list}<div class="dim">========================================</div>${detail}
@@ -535,7 +536,7 @@ const ACTIONS = {
     beep(1000, .2, .08, 'sine');
     if (tk.final) { syncLoadout(); writeSave(); showVictory(); return STOP; }
     toast(`完成任務「${tk.name}」！` + (tk.unlock ? `　🔓 開放：${tk.unlock.map(k => UNLOCK_NAME[k]).join('、')}` : ''));
-    ui.npcSay = ['做得好！', ...(tk.unlock || []).map(k => BUILT_TALK[k]).filter(Boolean)];
+    ui.npcSay = [tk.type === 'wip' ? '好吧，這件事以後再說。' : '做得好！', ...(tk.unlock || []).map(k => BUILT_TALK[k]).filter(Boolean)];
   },
   talent(el) {
     const k = el.dataset.k;

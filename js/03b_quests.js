@@ -46,6 +46,7 @@ function questOnExtract() {
 // 目前的任務能不能領獎（CRT 螢幕的按鈕、領獎時都用這個判斷）
 function questCanClaim(tk = curTask()) {
   if (!tk) return false;
+  if (tk.type === 'wip') return true;                       // 第 218 項：製作中的任務，隨時可以跳過
   if (tk.type === 'deliver') return tk.items.every(([id, n]) => countHome(id) >= n);
   if (tk.type === 'killExtract') return save.task.prog >= tk.n && !!save.task.ext;
   return save.task.prog >= tk.n;

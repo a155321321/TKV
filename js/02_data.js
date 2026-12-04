@@ -307,9 +307,13 @@ const TASKS = [
   { id: 'first_raid', name: '救援浣熊', desc: '門口倒著一隻受傷的浣熊。出去找抗生素帶回來救他（櫃子、冰箱、置物櫃裡比較常有）。', type: 'deliver', items: [['meds', 1]], npc: true, reward: {}, unlock: ['shop'] },
   // killExtract：累積消滅 n 隻怪物（任何地圖、可以分好幾場；死掉的那場打的也算），達成後再成功撤離一次
   { id: 'first_hunt', name: '初次獵殺', desc: '消滅 10 隻怪物（任何地圖，可以分好幾場累積），然後活著撤離一次。', type: 'killExtract', n: 10, reward: { money: 300 }, unlock: ['range'] },
-  // 第 216 項：零件需求提前到清除威脅前面（3D 列印機早一點開放）；「物資收集」拿掉（之後由「探索警察局」補上這個位置）
+  // 第 216 項：零件需求提前到清除威脅前面（3D 列印機早一點開放）；「物資收集」拿掉
+  // type: 'wip'（第 218 項）：任務內容還在製作中，先佔好位置——找浣熊可以直接跳過（照樣開放 unlock 寫的東西）。功能做好後改成真正的 type
+  { id: 'fix_lamps', name: '修復路燈', desc: '帶著扳手到廢棄小鎮，修好 5 盞會冒電光的故障路燈，然後活著撤離。', type: 'wip', note: '小鎮的路燈變亮（製作中）', reward: {} },
   { id: 'parts', name: '零件需求', desc: '要修理發電機。交付機械零件和電池。', type: 'deliver', items: [['parts', 3], ['battery', 2]], reward: { money: 600 }, unlock: ['printer'] },
-  { id: 'clear_dogs', name: '清除威脅', desc: '野外的跳跳凝膠越來越多。消滅 4 隻跳跳凝膠（任何地圖）。', type: 'kill', target: 'dog', n: 4, reward: { money: 500 }, unlock: ['lab', 'forest'] },   // forest 暫時放這裡，做完「清除倉庫菁英」後移過去
+  { id: 'clear_dogs', name: '清除威脅', desc: '野外的跳跳凝膠越來越多。消滅 4 隻跳跳凝膠（任何地圖）。', type: 'kill', target: 'dog', n: 4, reward: { money: 500 }, unlock: ['lab'] },
+  { id: 'police', name: '探索警察局', desc: '到廢棄小鎮的警察局，走過槍械室、證物室和地下室拘留室，然後活著撤離。', type: 'wip', note: '一把好槍（製作中）', reward: {} },
+  { id: 'warehouse_boss', name: '清除倉庫菁英', desc: '打倒廢棄小鎮大倉庫裡面的巨型晶殼獸。', type: 'wip', reward: {}, unlock: ['forest'] },   // 第一章的最後一關：打贏才開放北方林場
   // ---- 第二章：北方林場 ----
   { id: 'scout_camp', name: '營地偵查', desc: '在北方林場消滅 1 隻巨型晶殼獸。', type: 'kill', target: 'heavy', map: 'forest', n: 1, reward: { money: 800, items: [['ammo_r', 60]] } },
   { id: 'lost_radio', name: '失落的無線電', desc: '北方林場營地中央的保險箱裡有一台軍用無線電。把它帶回來。', type: 'deliver', items: [['radio', 1]], reward: { money: 500 } },
@@ -323,7 +327,10 @@ const CHAPTERS = [{ name: '第一章：廢棄小鎮', from: 'first_raid' }, { na
 // 第 215 項：浣熊交代任務時說的話（用任務的 id 對應；沒寫的任務就直接念任務說明）
 const TASK_TALK = {
   first_hunt: ['外面那些凝膠越來越多了，你得先練練身手。', '去打倒 10 隻，然後活著回來。分好幾趟也沒關係。', '你回來之前，我把通往靶場的那堆雜物清一清。'],
+  fix_lamps:  ['晚上外面一片漆黑，很多路燈都壞了，有的還在冒電光。', '帶把扳手去小鎮，修好 5 盞冒電光的路燈，然後活著回來。', '路燈亮了，晚上出門會安全很多。'],
   clear_dogs: ['跳跳凝膠在附近亂竄，晚上吵得我睡不著。', '去打倒 4 隻。牠們留下的碎片，我想拿來研究看看。'],
+  police:     ['警察局裡也許還留著武器和線索。', '去槍械室、證物室，還有地下室的拘留室看看，然後活著回來。'],
+  warehouse_boss: ['小鎮的大倉庫裡，住著一隻巨型晶殼獸。', '打倒牠，就證明你準備好往北走了。'],
   parts:      ['發電機壞了，沒電什麼都做不了。', '帶 3 個機械零件和 2 顆電池回來，我來修。', '修好了，角落那台 3D 列印機也能動了。'],
   scout_camp: ['北方林場有個營地，聽說有一隻巨型晶殼獸守在那裡。', '去把牠解決掉，我們才能靠近營地。'],
   lost_radio: ['營地中央的保險箱裡，有一台軍用無線電。', '把它帶回來，我們就有機會聯絡外面的人。'],

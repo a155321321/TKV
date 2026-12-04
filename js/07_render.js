@@ -1468,7 +1468,7 @@ function updateHUD() {
   $('hurt').style.opacity = R.hurt;
   $('burnFx').style.opacity = p.burn > 0 ? (.45 + Math.sin(performance.now() / 90) * .15).toFixed(2) : 0;   // 著火：邊緣橘色閃爍
   const tk = curTask();
-  $('taskInfo').textContent = !tk ? '' : `📋 ${tk.name}` + (tk.type === 'deliver' ? '（回藏身處交付）'
+  $('taskInfo').textContent = !tk ? '' : `📋 ${tk.name}` + (tk.type === 'wip' ? '（製作中，回藏身處找浣熊跳過）' : tk.type === 'deliver' ? '（回藏身處交付）'
     : tk.type === 'killExtract' ? (save.task.prog >= tk.n ? '　擊殺完成 → 活著撤離' : `　擊殺 ${save.task.prog}/${tk.n}`) : `　${save.task.prog}/${tk.n}`);
 }
 
