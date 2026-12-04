@@ -42,6 +42,7 @@ function refreshPanels() {
   else if (ui.panel === 'exit') renderExit();
   else if (ui.panel === 'lab') renderTalents();             // 天賦：在藥水研究台
   else if (ui.panel === 'bed') renderSleep();               // 床：睡覺
+  else if (ui.panel === 'npc') renderNpc();                 // 第 214 項：和浣熊說話
 }
 
 // --- 格子 ---
@@ -234,6 +235,21 @@ function renderPrinter() {
   $('leftPanel').innerHTML = `<h3>🖨️ 3D 列印機</h3><div class="sub">用材料列印零件來升級設施。滑鼠移到格子上看升級內容。</div><div class="facGrid">${cards}</div>`;
 }
 
+// --- 中央：和浣熊說話（第 214 項：浣熊倒在樓梯口，要拿抗生素救他）---
+function renderNpc() {
+  const tk = curTask(), say = lines => lines.map(s => `<div style="margin:6px 0">${s}</div>`).join('');
+  let body;
+  if (!npcDown()) body = say(['🦝「……呼。藥效開始了，謝謝你，我欠你一條命。」', '🦝「這裡本來是我的店。東西都亂成一團了……我先把櫃台整理出來，你需要什麼就來找我。」']);
+  else {
+    const need = tk.items[0], have = Math.min(countHome(need[0]), need[1]), can = questCanClaim(tk);
+    body = say(can ? ['🦝「……那是……抗生素？」', '🦝「快……給我……」']
+                   : ['🦝「……拜託……幫幫我……」', '🦝「外面那些凝膠……我被咬傷了，傷口一直在發燒……」', '🦝「幫我找……抗生素……櫃子、冰箱裡……應該會有……」'])
+      + `<div class="sub" style="margin-top:10px">${ITEMS[need[0]].name} ${have}/${need[1]}（倉庫＋背包都算）</div>`
+      + (can ? `<button class="big" data-act="npcGive">💊 把${ITEMS[need[0]].name}給他</button>　` : '');
+  }
+  $('centerWin').innerHTML = `<h3>🦝 浣熊</h3>${body}<button data-act="cancel" style="float:right">離開</button>`;
+}
+
 // --- 中央：CRT 螢幕（任務） ---
 function renderCRT() {
   const tk = curTask();
@@ -253,7 +269,8 @@ function renderCRT() {
     const rw = tk.final ? '逃離地區（通關）' : [...(tk.unlock || []).map(k => `開放${UNLOCK_NAME[k]}`), tk.reward.money ? '$' + tk.reward.money : '', ...(tk.reward.items || []).map(([id, n]) => `${ITEMS[id].name} ×${n}`)].filter(Boolean).join('、');
     detail = `<div>&gt; 任務 ${taskIndex() + 1}/${TASKS.length}：<b>${tk.name}</b></div><div style="margin:4px 0">${tk.desc}</div>${cond}
       <div class="dim" style="margin-top:4px">獎勵：${rw}${tk.type === 'deliver' ? '　（倉庫＋背包的物品都算）' : ''}</div>
-      <button data-act="claim" ${can ? '' : 'disabled'} style="margin-top:8px">${tk.type === 'deliver' ? '&gt; 交付物品' : '&gt; 領取獎勵'}</button>`;
+      ${tk.npc ? `<div style="margin-top:8px">&gt; ${can ? '東西找到了，拿去給門口的浣熊' : '找到之後，拿去給門口的浣熊'}</div>`
+               : `<button data-act="claim" ${can ? '' : 'disabled'} style="margin-top:8px">${tk.type === 'deliver' ? '&gt; 交付物品' : '&gt; 領取獎勵'}</button>`}`;
   }
   $('centerWin').innerHTML = `<div>C:\\&gt; TASKLOG.EXE <span class="cur">█</span></div><div class="dim">========================================</div>
     ${list}<div class="dim">========================================</div>${detail}
@@ -488,7 +505,14 @@ const ACTIONS = {
     save.fac[key]++; facFlash = key;
     toast(`${FACILITIES[key].name}升到 Lv${save.fac[key] + 1}：${FACILITIES[key].info(save.fac[key])}`); beep(880, .2, .08, 'sine');
   },
+  npcGive() {                                                // 第 214 項：把抗生素給浣熊＝完成「救援浣熊」
+    const tk = curTask(); if (!tk || !tk.npc) return;
+    if (!questClaim()) { toast('東西還不夠'); return; }
+    beep(1000, .2, .08, 'sine');
+    toast(`完成任務「${tk.name}」！　🔓 浣熊把櫃台整理好了，商店開張`);
+  },
   claim() {                                                  // 任務規則在 03b_quests.js 的 questClaim
+    if (curTask() && curTask().npc) return;                  // 第 214 項：這種任務要找浣熊交
     const tk = questClaim();
     if (!tk) { toast('任務條件還沒達成'); return; }           // 第 5 步補上的檢查：原本只靠按鈕變灰擋住
     beep(1000, .2, .08, 'sine');
@@ -794,7 +818,7 @@ if (!CHEAT) $('cheatBtn').remove();
 function openStation(id) {
   closeWindows(); ui.panel = id;
   if (id === 'shop') shopTab = 'all';                      // 每次打開商店都從「全部」開始
-  if (id === 'crt' || id === 'exit' || id === 'bed' || id === 'lab') { if (id === 'crt') $('centerWin').classList.add('crt'); show('centerWin'); }
+  if (id === 'crt' || id === 'exit' || id === 'bed' || id === 'lab' || id === 'npc') { if (id === 'crt') $('centerWin').classList.add('crt'); show('centerWin'); }
   else { show('leftPanel'); show('rightPanel'); }
   beep(600, .04, .05, 'sine'); refreshPanels();
 }

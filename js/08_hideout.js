@@ -13,7 +13,9 @@ const STATIONS = [
   { id: 'bed',     name: '床（睡覺）',             x: 78,  y: 176, box: [15, 159, 50, 34], r: 39 },   // 互動範圍 ×1.5
   { id: 'lab',     name: '藥水研究台（天賦）',     x: 120, y: 150, box: [94, 159, 52, 34] },
   { id: 'exit',    name: '地下室出口（出擊）',     x: 312, y: 168, box: [287, 131, 50, 62] },
+  { id: 'npc',     name: '受傷的浣熊（說話）',     x: 262, y: 150, box: [248, 140, 28, 20] },   // 第 214 項：救活以前倒在樓梯口（救活後就不在這裡）
 ];
+const npcDown = () => !isOpen('shop');   // 浣熊還倒在門口＝「救援浣熊」還沒完成
 const TRADER = { x: 80, y: 54 };   // 商人站的位置（櫃台後面）
 const BED_WAKE = { x: 464, y: 176 };   // 第 195 項：死亡後醒來的位置——床的右邊（床和藥水研究台中間的空地）
 for (const s of STATIONS) { s.x += OX; s.box[0] += OX; }   // 移到實際位置
@@ -68,6 +70,19 @@ function junkSprite(id, w, h) {
   }
   return JUNK[id] = c;
 }
+// ---- 第 214 項：倒在樓梯口的浣熊（側躺、身下一灘血、手臂綁著滲血的布條，肚子隨呼吸慢慢起伏）----
+function drawHurtRaccoon(s, t) {
+  const x = Math.round(s.x), y = Math.round(s.y);
+  ctx.fillStyle = 'rgba(90,10,10,.75)'; ctx.fillRect(x - 9, y + 3, 18, 5); ctx.fillRect(x - 6, y + 2, 13, 7);   // 血
+  ctx.fillStyle = 'rgba(140,20,20,.6)'; ctx.fillRect(x - 4, y + 4, 7, 2);
+  ctx.save(); ctx.translate(x, y); ctx.rotate(-Math.PI / 2);                                 // 往左倒、頭朝右
+  ctx.scale(1, 1 + Math.sin(t * 1.6) * .04);                                                  // 呼吸
+  drawAnimal(0, 0, 0, 0, ANIMAL.raccoon);
+  ctx.restore();
+  ctx.fillStyle = '#d8d0c0'; ctx.fillRect(x - 2, y - 3, 4, 2); ctx.fillStyle = '#a02020'; ctx.fillRect(x - 1, y - 3, 2, 1);   // 布條
+  if ((t * 1.2 | 0) % 3 === 0) labelLater.push(['…', x + 12, y - 8]);                       // 偶爾發出微弱的聲音
+}
+const labelLater = [];   // 要等文字圖層準備好才畫的字（drawHome 最後畫）
 // 靠近還沒做出來的設備時顯示的字
 const JUNK_PLAN = { range: '浣熊會把通往靶場的路清出來', shop: '浣熊會在這裡開店', printer: '浣熊會在這裡組裝 3D 列印機', lab: '浣熊會在這裡搭藥水研究台' };
 const junkMsg = id => `一堆雜物。完成任務「${lockTask(id).name}」後，${JUNK_PLAN[id]}`;
@@ -209,7 +224,7 @@ function rangeDPS() {
 // （syncLoadout 在第 6 步搬到 03_inventory_save.js，和其他出戰裝備的函式放在一起）
 function nearestStation() {
   let best = null, bd = Infinity;
-  for (const s of STATIONS) { const d = dist(s, player); if (d < (s.r || 26) && d < bd) { bd = d; best = s; } }
+  for (const s of STATIONS) { if (s.id === 'npc' && !npcDown()) continue; const d = dist(s, player); if (d < (s.r || 26) && d < bd) { bd = d; best = s; } }
   return best;
 }
 // 第 213 項：靶場還沒開放時，通道靠地下室那一端（第 24 格那一排）被雜物堵住，走不過去
@@ -285,8 +300,9 @@ function drawHome() {
   if (!isOpen('range')) {
     ctx.drawImage(junkSprite('range', 20, 34), 24 * TILE - 2, 5 * TILE - 2);
   }
-  // 商人和玩家（商人還沒開放＝櫃台後面沒人）
+  // 商人和玩家（浣熊還沒救活＝倒在樓梯口；救活後站在櫃台後面）
   if (isOpen('shop')) drawAnimal(TRADER.x, TRADER.y, Math.atan2(p.y - TRADER.y, p.x - TRADER.x), 0, ANIMAL.raccoon);   // 商人：浣熊（不拿槍）
+  else drawHurtRaccoon(STATIONS.find(s => s.id === 'npc'), t);
   for (const e of R.enemies) drawTarget(e);   // 靶場的靶
   drawThrowables();
   drawPlayer(p);
@@ -316,6 +332,7 @@ function drawHome() {
   hiLayer();
   labelLayer();                                              // 地下室的字（高解析度、黑框，第 132 項）
   labelText('← 靶場', 336 - cam.x, 74 - cam.y, '#ffe27a', 14, 1, 'left');
+  for (const [s, lx, ly] of labelLater.splice(0)) labelText(s, lx - cam.x, ly - cam.y, '#e8e0d0', 14);
   labelText('射擊線', 212 - cam.x, 44 - cam.y, '#e0b040', 12, 1, 'left');
   // 在靶場裡（或正在換彈）：顯示準心（滑鼠游標隱藏）
   const aiming = (inRange() || p.reloadT > 0) && !anyUI() && !wheel.open;

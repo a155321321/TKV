@@ -147,7 +147,7 @@ function updatePlayer(dt) {
   FLOOR = p.fl || null;                                      // 移動、碰撞看玩家所在的樓層
   updateWheel(dt);
   // 出擊時打開任何介面都不能走；藏身處只有中央視窗（任務、天賦、出口）打開時不能走
-  const lockMove = state === 'raid' ? busy : (ui.panel === 'crt' || ui.panel === 'exit' || ui.panel === 'bed' || ui.panel === 'lab');
+  const lockMove = state === 'raid' ? busy : (ui.panel === 'crt' || ui.panel === 'exit' || ui.panel === 'bed' || ui.panel === 'lab' || ui.panel === 'npc');
   let mx = 0, my = 0;
   if (!lockMove) { if (keys.KeyW) my--; if (keys.KeyS) my++; if (keys.KeyA) mx--; if (keys.KeyD) mx++; }
   const len = Math.hypot(mx, my); if (len) { mx /= len; my /= len; }

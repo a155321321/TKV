@@ -301,7 +301,8 @@ const FACILITIES = {
 // unlock（第 213 項）：完成這個任務後開放的東西（藏身處設備的 id：shop／range／lab／printer，或地圖的 id：forest）
 //   沒有任何任務寫到的東西，一開始就開放；規則在 03b_quests.js 的 lockTask
 const TASKS = [
-  { id: 'first_raid', name: '第一次出擊', desc: '到外面看看狀況，然後活著撤離回來。', type: 'extract', n: 1, reward: {}, unlock: ['shop'] },
+  // npc（第 214 項）：這個任務要把東西拿去給門口的浣熊（不是在 CRT 螢幕交）
+  { id: 'first_raid', name: '救援浣熊', desc: '門口倒著一隻受傷的浣熊。出去找抗生素帶回來救他（櫃子、冰箱、置物櫃裡比較常有）。', type: 'deliver', items: [['meds', 1]], npc: true, reward: {}, unlock: ['shop'] },
   // killExtract：累積消滅 n 隻怪物（任何地圖、可以分好幾場；死掉的那場打的也算），達成後再成功撤離一次
   { id: 'first_hunt', name: '初次獵殺', desc: '消滅 10 隻怪物（任何地圖，可以分好幾場累積），然後活著撤離一次。', type: 'killExtract', n: 10, reward: { money: 300 }, unlock: ['range'] },
   { id: 'supplies', name: '物資收集', desc: '藏身處的存糧不夠了。交付罐頭和繃帶。', type: 'deliver', items: [['can', 3], ['bandage', 2]], reward: { money: 400 } },
