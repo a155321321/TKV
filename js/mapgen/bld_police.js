@@ -31,6 +31,7 @@ MG.makePolice = function (G, x0, y0, w, h) {
     innerWall(ex - 1, iy, ex - 1, iy + 4); innerWall(ex - 1, iy + 4, ix + iw - 1, iy + 4); innerDoor(ex + 1, iy + 4, ex + 2, iy + 4);
     furnIf(ex + 1, iy, 3, 1, FURN.SHELF); for (let k = ri(2, 3); k > 0; k--) contIf('evidence', ex + rnd(5), iy + 1 + rnd(2));
     b.wellSpots = [{ c0: ix + 6, r0: iy }, { c0: ex - 6, r0: iy }];            // 往 2F、往地下室的樓梯間（5×5）
+    b.rooms = { armory: [ix, iy, ix + 4, iy + 3], evidence: [ex, iy, ix + iw - 1, iy + 3] };   // 第 221 項：槍械室、證物室的範圍（格子，含邊界；「探索警察局」任務用）
     // 大廳：服務台（長櫃台）＋等候椅；辦公區：辦公桌、檔案櫃（不擋到樓梯間）
     const ly = iy + ih - 3;
     furnIf(mainX - 1, ly, 4, 1, FURN.REGISTER); contIf('desk', mainX + rnd(2), ly - 1);

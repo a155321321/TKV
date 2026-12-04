@@ -188,6 +188,7 @@ MG.addUpperFloors = function (G) {
       for (let k = ri(2, 3); k > 0; k--) { const x = rx0 + rnd(ix + iw - rx0), y = iy + 1 + rnd(2); if (bs.up.t[U(x, y)] === T_FLOOR && !bs.up.containers.some(c => c.tx === x && c.ty === y)) cont('evidence', x, y); }
     }
     // 南邊：一排拘留室（每間 3 格寬，中間用牆隔開）；鐵欄杆那一排的中間是牢門
+    bs.cells = [ix, barsRow, ix + iw - 1, iy + ih - 1];                       // 第 221 項：拘留室那一排的範圍（含鐵欄杆前面那排；「探索警察局」任務用）
     for (let cx = ix; cx + 2 <= ix + iw - 1; cx += 4) {
       for (let y = barsRow + 1; y <= iy + ih - 1; y++) for (let x = cx; x <= cx + 2; x++) S(x, y, T_FLOOR);
       for (let x = cx; x <= cx + 2; x++) S(x, barsRow, T_WIN, FURN.CELL_BARS);              // 鐵欄杆（擋人，不擋視線、不擋子彈）

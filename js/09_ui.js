@@ -240,6 +240,7 @@ function taskConds(tk) {
   if (tk.type === 'wip') return [['🚧 這個任務還在製作中，可以先跳過', false]];
   if (tk.type === 'deliver') return tk.items.map(([id, n]) => [`${ITEMS[id].name} ${Math.min(countHome(id), n)}/${n}`, countHome(id) >= n]);
   if (tk.type === 'killExtract') return [[`消滅怪物 ${save.task.prog}/${tk.n}`, save.task.prog >= tk.n], ['之後活著撤離', !!save.task.ext]];
+  if (tk.type === 'visitExtract') return [...tk.places.map(([, name], k) => [`走進${name}`, visited(k)]), ['之後活著撤離', !!save.task.ext]];
   if (tk.type === 'repairExtract') return [[`修好故障路燈 ${save.task.prog}/${tk.n}`, save.task.prog >= tk.n], ['之後活著撤離', !!save.task.ext]];
   return [[`進度 ${save.task.prog}/${tk.n}`, save.task.prog >= tk.n]];
 }

@@ -1467,6 +1467,7 @@ function updateHUD() {
     : nearHatch() && !R.hatchAsk ? '[E] 回到地下室（撤離）' : '';
   updatePry(Math.min(.05, frameDt));                          // 第 157 項：撬牢門
   updateRepair(Math.min(.05, frameDt));                       // 第 219 項：修路燈
+  updateVisit();                                              // 第 221 項：探索警察局（走進房間就打勾）
   if (ui.loot && keys.KeyF) {                                 // 第 181 項：按住 F → 每 0.15 秒拿下一個，拿不到就停
     R.fHold = (R.fHold || 0) + Math.min(.05, frameDt);
     if (R.fHold >= .15) { R.fHold = 0; if (!lootTakeNext()) keys.KeyF = false; }
@@ -1480,6 +1481,7 @@ function updateHUD() {
   const tk = curTask();
   $('taskInfo').textContent = !tk ? '' : `📋 ${tk.name}` + (tk.type === 'wip' ? '（製作中，回藏身處找浣熊跳過）' : tk.type === 'deliver' ? '（回藏身處交付）'
     : tk.type === 'killExtract' ? (save.task.prog >= tk.n ? '　擊殺完成 → 活著撤離' : `　擊殺 ${save.task.prog}/${tk.n}`)
+    : tk.type === 'visitExtract' ? (visitedAll(tk) ? '　探索完成 → 活著撤離' : `　已探索 ${tk.places.filter((_, k) => visited(k)).length}/${tk.places.length}（${tk.places.filter((_, k) => !visited(k)).map(p => p[1]).join('、')}）`)
     : tk.type === 'repairExtract' ? (save.task.prog >= tk.n ? '　修理完成 → 活著撤離' : `　修好路燈 ${save.task.prog}/${tk.n}${countOf(p.bag, 'wrench') ? '' : '（沒帶扳手）'}`) : `　${save.task.prog}/${tk.n}`);
 }
 

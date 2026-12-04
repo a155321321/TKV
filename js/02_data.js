@@ -313,7 +313,10 @@ const TASKS = [
   { id: 'fix_lamps', name: '修復路燈', desc: '背包裡帶著扳手到廢棄小鎮，在冒電光的故障路燈旁邊按住 E 修理。修好 5 盞，然後活著撤離。', type: 'repairExtract', n: 5, note: '小鎮的路燈變亮', reward: {} },
   { id: 'parts', name: '零件需求', desc: '要修理發電機。交付機械零件和電池。', type: 'deliver', items: [['parts', 3], ['battery', 2]], reward: { money: 600 }, unlock: ['printer'] },
   { id: 'clear_dogs', name: '清除威脅', desc: '野外的跳跳凝膠越來越多。消滅 4 隻跳跳凝膠（任何地圖）。', type: 'kill', target: 'dog', n: 4, reward: { money: 500 }, unlock: ['lab'] },
-  { id: 'police', name: '探索警察局', desc: '到廢棄小鎮的警察局，走過槍械室、證物室和地下室拘留室，然後活著撤離。', type: 'wip', note: '一把好槍（製作中）', reward: {} },
+  // visitExtract（第 221 項）：走進 places 列的每個地方（可以分好幾場，進度會留著），全部去過再成功撤離一次
+  //   prog 用「位元」記哪幾個去過了（第 1 個＝1、第 2 個＝2、第 3 個＝4）；任務進行中，槍械室的槍械櫃一定有一把好槍（見 06_raid.js 的 setupPolice）
+  { id: 'police', name: '探索警察局', desc: '到廢棄小鎮的警察局，走進槍械室、證物室和地下室的拘留室看看，然後活著撤離。可以分好幾趟完成。', type: 'visitExtract',
+    places: [['armory', '槍械室'], ['evidence', '證物室'], ['cells', '地下室拘留室']], note: '槍械室裡一定有一把好槍', reward: {} },
   { id: 'warehouse_boss', name: '清除倉庫菁英', desc: '打倒廢棄小鎮大倉庫裡面的巨型晶殼獸。', type: 'wip', reward: {}, unlock: ['forest'] },   // 第一章的最後一關：打贏才開放北方林場
   // ---- 第二章：北方林場 ----
   { id: 'scout_camp', name: '營地偵查', desc: '在北方林場消滅 1 隻巨型晶殼獸。', type: 'kill', target: 'heavy', map: 'forest', n: 1, reward: { money: 800, items: [['ammo_r', 60]] } },

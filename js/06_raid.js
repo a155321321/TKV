@@ -104,6 +104,7 @@ function startRaid(mapId) {
   audio(); FLOOR = null;
   M = genMap(mapId);
   setupTownLamps();                                          // 第 219 項：路燈壞了幾盞（修復路燈任務、任務完成後的獎勵）
+  setupPolice();                                             // 第 221 項：探索警察局任務期間，槍械室一定有一把好槍
   const L = save.loadout;
   player = newPlayer(L, [L.weapons[0], L.weapons[1]], M.spawn.x, M.spawn.y);
   // 從地下室出口的樓梯走出來：一開始站在樓梯口裡面，轉場打開時走到出生點
@@ -815,6 +816,36 @@ function updateRepair(dt) {
     const tk = curTask(); save.task.prog = Math.min(tk.n, save.task.prog + 1);
     toast(save.task.prog >= tk.n ? `💡 路燈修好了！${tk.n}/${tk.n}　活著撤離就完成任務` : `💡 路燈修好了 ${save.task.prog}/${tk.n}`);
     beep(880, .12, .06, 'sine');
+  }
+}
+// ===== 第 221 項：探索警察局 =====
+// 任務進行中、地方還沒全部去過：每一幀看角色站在哪裡，走進槍械室／證物室（一樓）、拘留室（地下室）就打勾
+const policeQuestOn = () => { const tk = curTask(); return !!tk && tk.type === 'visitExtract' && !visitedAll(tk); };
+const inRect = (tx, ty, [x0, y0, x1, y1]) => tx >= x0 && tx <= x1 && ty >= y0 && ty <= y1;
+function updateVisit() {
+  if (!policeQuestOn() || !player) return;
+  const tk = curTask(), tx = Math.floor(player.x / TILE), ty = Math.floor(player.y / TILE), fl = player.fl;
+  tk.places.forEach(([id, name], k) => {
+    if (visited(k)) return;
+    let inside = false;
+    if (id === 'cells') inside = !!(fl && fl.basement && fl.cells && inRect(tx, ty, fl.cells));
+    else if (!fl) inside = (M.buildings || []).some(b => b.rooms && b.rooms[id] && inRect(tx, ty, b.rooms[id]));
+    if (!inside) return;
+    save.task.prog |= 1 << k;
+    const n = tk.places.filter((_, j) => visited(j)).length;
+    toast(n >= tk.places.length ? `🔍 已探索：${name}　三個地方都看過了，活著撤離就完成任務` : `🔍 已探索：${name}（${n}/${tk.places.length}）`);
+    beep(760, .1, .05, 'sine');
+  });
+}
+// 任務進行中：警察局槍械室的槍械櫃，至少一個裡面有一把好槍（霰彈槍或突擊步槍）
+function setupPolice() {
+  const tk = curTask(); if (!tk || tk.type !== 'visitExtract') return;
+  for (const b of M.buildings || []) {
+    if (!b.rooms || !b.rooms.armory) continue;
+    const lockers = M.containers.filter(c => c.kind === 'gunlocker' && inRect(c.tx, c.ty, b.rooms.armory));
+    if (!lockers.length || lockers.some(c => c.items.some(it => it.id === 'shotgun' || it.id === 'rifle'))) continue;
+    const g = Math.random() < .5 ? 'shotgun' : 'rifle', it = makeItem(g); it.mag = WEAPONS[g].mag;
+    addItem(lockers[0].items, it);
   }
 }
 // ---- U 字樓梯：走到平台上自動換樓層（左邊兩格＝一樓、右邊兩格＝二樓） ----
