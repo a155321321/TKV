@@ -77,7 +77,7 @@ function tipText(it, extra) {
   }
   if (d.type === 'med') L.push(`回復 ${d.heal} HP`);
   if (d.type === 'pack') L.push(`背包格數 +${PACK[it.id]}`);
-  if (d.type === 'throw') L.push(d.desc);
+  if (d.type === 'throw' || d.type === 'tool') L.push(d.desc);
   L.push(stackMax(it.id) === Infinity ? '堆疊無上限' : stackMax(it.id) > 1 ? `堆疊上限 ${stackMax(it.id)}` : '不可堆疊');
   if (d.type === 'money') L.push(`＝ $${it.n}　（成功撤離回到藏身處時，自動存進錢包）`);
   else if (d.type !== 'quest') L.push(`價值 $${itemValue(it)}　賣價 $${sellValue(it)}`);
@@ -176,7 +176,7 @@ function renderLootPanel() {
 
 // --- 左側：藏身處的倉庫、商店、3D 列印機 ---
 // 倉庫的分類頁籤：all 代表全部，其他對應物品的 type
-const STASH_TABS = [['all', '全部'], ['weapon', '武器'], ['ammo', '彈藥'], ['med', '醫療'], ['throw', '投擲物'], ['pack', '背包'], ['loot', '戰利品'], ['quest', '任務']];
+const STASH_TABS = [['all', '全部'], ['weapon', '武器'], ['ammo', '彈藥'], ['med', '醫療'], ['throw', '投擲物'], ['pack', '背包'], ['tool', '工具'], ['loot', '戰利品'], ['quest', '任務']];
 let stashTab = 'all';
 function renderStash() {
   const tabs = STASH_TABS.map(([k, name]) => {
@@ -193,7 +193,7 @@ function renderStash() {
     ${cells ? `<div class="grid">${cells}</div>` : '<div class="sub">（這一類沒有東西）</div>'}`;
 }
 // 商人的分類頁籤（商人不賣戰利品、任務物品）；每次打開商店都回到「全部」
-const SHOP_TABS = [['all', '全部'], ['weapon', '武器'], ['ammo', '彈藥'], ['med', '醫療'], ['throw', '投擲物'], ['pack', '背包']];
+const SHOP_TABS = [['all', '全部'], ['weapon', '武器'], ['ammo', '彈藥'], ['med', '醫療'], ['throw', '投擲物'], ['pack', '背包'], ['tool', '工具']];
 let shopTab = 'all';
 function renderShop() {
   const tabs = SHOP_TABS.map(([k, name]) => {               // 頁籤上的數字：這一類有幾樣（還沒解鎖的不算）
@@ -681,7 +681,7 @@ function openSplit(c) {
 addEventListener('mousedown', ev => { const m = $('ctxMenu'); if (m && !m.classList.contains('hidden') && !m.contains(ev.target)) closeCtx(); }, true);
 addEventListener('keydown', ev => { if (ev.code === 'Escape') closeCtx(); }, true);
 // ===== 整理按鈕：同種道具合併成疊 → 依種類排 → 同種類裡價值高的排前面 =====
-const TYPE_ORDER = { money: -1, weapon: 0, ammo: 1, med: 2, throw: 3, pack: 4, quest: 5, loot: 6 };
+const TYPE_ORDER = { money: -1, weapon: 0, ammo: 1, med: 2, throw: 3, pack: 4, tool: 4.5, quest: 5, loot: 6 };   // 第 217 項：工具排在背包後面
 function sortList(list) {
   const merged = [];
   for (const it of list) { if (!it) continue; if (stackMax(it.id) > 1) addItem(merged, { ...it }); else merged.push(it); }   // 空格跳過（整理後從第一格排好）

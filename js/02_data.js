@@ -32,6 +32,8 @@ const ITEMS = {
   grenade: { name: '手榴彈',   type: 'throw', value: 120, stack: 3, desc: '落地後爆炸，範圍傷害（太近自己也會受傷）' },
   flash:   { name: '閃光彈',   type: 'throw', value: 90,  stack: 3, desc: '範圍內的敵人幾秒內看不到你' },
   banana:  { name: '香蕉',     type: 'throw', value: 15,  stack: 5, desc: '丟在地上變香蕉皮，敵人踩到會滑倒' },
+  // 第 217 項：工具——放在背包裡就能用，用了不會消失（扳手：修路燈）
+  wrench:  { name: '扳手',     type: 'tool', value: 60, q: 1, desc: '放在背包裡，就能修理會冒電光的故障路燈。用了不會消失。' },
   bp_s:    { name: '小背包',   type: 'pack', value: 300 },
   bp_m:    { name: '中背包',   type: 'pack', value: 900 },
   bp_l:    { name: '大背包',   type: 'pack', value: 2000 },
@@ -39,7 +41,7 @@ const ITEMS = {
 // 格子裡顯示的圖示（之後可以換成自己畫的像素圖）
 const ICON = { pistol: '🔫', pistol_b: '🔫', smg: '🔫', shotgun: '🔫', rifle: '🔫', ammo_p: '🔸', ammo_s: '🔴', ammo_r: '🔶', bandage: '🩹', medkit: '⛑️',
   can: '🥫', battery: '🔋', parts: '⚙️', meds: '💊', watch: '⌚', drive: '💾', gold: '🪙', radio: '📻', shard: '💎',
-  grenade: '💣', flash: '💥', banana: '🍌', bp_s: '🎒', bp_m: '🎒', bp_l: '🎒', barmap: '🗺️' };
+  grenade: '💣', flash: '💥', banana: '🍌', bp_s: '🎒', bp_m: '🎒', bp_l: '🎒', barmap: '🗺️', wrench: '🔧' };
 // ---- 像素圖示（自己畫的）：槍、子彈、背包、急救包。其他道具還是用上面的 emoji ----
 // 每個圖示畫在 24×20 的小畫布上（槍口朝右），畫完自動加一圈深色外框，存成圖片重複使用
 const PIX_DRAW = {
@@ -251,7 +253,7 @@ const LOOT = {
   // 軍用物資箱（鎮暴警察守著）：大多是高價戰利品、步槍彈、急救包，偶爾有武器
   milcrate:[['gold', 12], ['watch', 25], ['drive', 25], ['ammo_r', 20, [15, 30]], ['medkit', 14], ['grenade', 10], ['rifle', 3], ['shotgun', 4], ['bp_m', 4]],
   // 第 158 項：廢棄大倉庫——工具箱（機械零件、電池為主）、倉庫裡的木箱（機械零件的機率是一般木箱的 2.5 倍）
-  toolbox: [['parts', 50], ['battery', 28], ['can', 4], ['flash', 2], ['grenade', 2]],
+  toolbox: [['parts', 50], ['battery', 28], ['can', 4], ['flash', 2], ['grenade', 2], ['wrench', 6]],   // 第 217 項：扳手
   // 第 157 項：警察局——槍械櫃（一定有彈藥，約 35% 有一把槍，見 rollLoot）、證物箱（什麼都有一點）、個人置物櫃（宿舍）
   gunlocker: [['ammo_p', 30, [15, 40]], ['ammo_s', 20, [6, 14]], ['ammo_r', 16, [15, 40]], ['grenade', 8], ['flash', 8], ['bp_m', 2]],
   evidence:  [['watch', 22], ['gold', 3], ['drive', 10], ['ammo_p', 18, [8, 20]], ['ammo_s', 8, [4, 8]], ['parts', 14], ['battery', 10], ['pistol', 4], ['meds', 6], ['barmap', 4]],
@@ -281,7 +283,7 @@ const MAPS = [
 
 // 商店：[物品, 數量, 價格, 需要的工作台等級]
 const SHOP = [['pistol', 1, 300, 0], ['smg', 1, 900, 0], ['shotgun', 1, 1000, 0], ['ammo_p', 30, 90, 0], ['ammo_s', 12, 100, 0],
-              ['bandage', 1, 60, 0], ['banana', 2, 40, 0], ['grenade', 1, 180, 0], ['flash', 1, 140, 0], ['bp_s', 1, 450, 0],
+              ['bandage', 1, 60, 0], ['banana', 2, 40, 0], ['grenade', 1, 180, 0], ['flash', 1, 140, 0], ['bp_s', 1, 450, 0], ['wrench', 1, 150, 0],
               ['ammo_r', 30, 220, 1], ['medkit', 1, 240, 1], ['rifle', 1, 3200, 2]];
 
 // 藏身處設施：每一級升級要花的錢和材料（材料從倉庫扣）
