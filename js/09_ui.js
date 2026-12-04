@@ -24,7 +24,7 @@ const show = id => $(id).classList.remove('hidden');
 const anyUI = () => !!(ui.loot || ui.bag || ui.map || ui.panel || ui.view);
 function closeWindows() {
   if (typeof closeCtx === 'function') closeCtx();            // 右鍵選單、拆分視窗也一起關
-  ui.loot = null; ui.bag = false; ui.map = false; ui.panel = null; ui.view = false; wheelCancel();
+  ui.loot = null; ui.bag = false; ui.map = false; ui.panel = null; ui.view = false; ui.npcSay = null; wheelCancel();
   if (typeof cancelDrag === 'function') cancelDrag();   // 關閉介面時，拖到一半的道具也取消
   for (const id of ['leftPanel', 'rightPanel', 'centerWin', 'mapWin', 'tip']) $(id).classList.add('hidden');
   $('toasts').style.visibility = '';                         // 第 187 項：關掉地圖，提示文字恢復
@@ -235,42 +235,54 @@ function renderPrinter() {
   $('leftPanel').innerHTML = `<h3>🖨️ 3D 列印機</h3><div class="sub">用材料列印零件來升級設施。滑鼠移到格子上看升級內容。</div><div class="facGrid">${cards}</div>`;
 }
 
-// --- 中央：和浣熊說話（第 214 項：浣熊倒在樓梯口，要拿抗生素救他）---
+// --- 任務進度（浣熊的對話、CRT 任務紀錄共用；第 215 項整理）：回傳 [[文字, 是否達成], ...] ---
+function taskConds(tk) {
+  if (tk.type === 'deliver') return tk.items.map(([id, n]) => [`${ITEMS[id].name} ${Math.min(countHome(id), n)}/${n}`, countHome(id) >= n]);
+  if (tk.type === 'killExtract') return [[`消滅怪物 ${save.task.prog}/${tk.n}`, save.task.prog >= tk.n], ['之後活著撤離', !!save.task.ext]];
+  return [[`進度 ${save.task.prog}/${tk.n}`, save.task.prog >= tk.n]];
+}
+const taskReward = tk => tk.final ? '逃離地區（通關）'
+  : [...(tk.unlock || []).map(k => `開放${UNLOCK_NAME[k]}`), tk.reward.money ? '$' + tk.reward.money : '', ...(tk.reward.items || []).map(([id, n]) => `${ITEMS[id].name} ×${n}`)].filter(Boolean).join('、');
+
+// --- 中央：和浣熊說話 ---
+// 第 214 項：浣熊倒在樓梯口，要拿抗生素救他；第 215 項：救活後在櫃台後面，任務都找他接、找他回報，也可以從這裡看商品
+// ui.npcSay：剛發生的事（救活、完成任務）浣熊要先說的話，關掉視窗就清掉
 function renderNpc() {
-  const tk = curTask(), say = lines => lines.map(s => `<div style="margin:6px 0">${s}</div>`).join('');
+  const tk = curTask(), say = lines => lines.map(s => `<div style="margin:6px 0">🦝「${s}」</div>`).join('');
   let body;
-  if (!npcDown()) body = say(['🦝「……呼。藥效開始了，謝謝你，我欠你一條命。」', '🦝「這裡本來是我的店。東西都亂成一團了……我先把櫃台整理出來，你需要什麼就來找我。」']);
-  else {
+  if (npcDown()) {
     const need = tk.items[0], have = Math.min(countHome(need[0]), need[1]), can = questCanClaim(tk);
-    body = say(can ? ['🦝「……那是……抗生素？」', '🦝「快……給我……」']
-                   : ['🦝「……拜託……幫幫我……」', '🦝「外面那些凝膠……我被咬傷了，傷口一直在發燒……」', '🦝「幫我找……抗生素……櫃子、冰箱裡……應該會有……」'])
+    body = say(can ? ['……那是……抗生素？', '快……給我……']
+                   : ['……拜託……幫幫我……', '外面那些凝膠……我被咬傷了，傷口一直在發燒……', '幫我找……抗生素……櫃子、冰箱裡……應該會有……'])
       + `<div class="sub" style="margin-top:10px">${ITEMS[need[0]].name} ${have}/${need[1]}（倉庫＋背包都算）</div>`
       + (can ? `<button class="big" data-act="npcGive">💊 把${ITEMS[need[0]].name}給他</button>　` : '');
+  } else {
+    body = ui.npcSay ? say(ui.npcSay) + '<div class="dim" style="margin:8px 0">──────────</div>' : '';
+    if (!tk) body += say(['該做的都做完了。謝謝你，夥伴。']);
+    else {
+      const can = questCanClaim(tk);
+      body += `<div class="sub">📋 ${tk.name}</div>` + say(can ? ['看起來你辦到了？讓我看看。'] : TASK_TALK[tk.id] || [tk.desc])
+        + taskConds(tk).map(([t, ok]) => `<div class="sub">　・${t} ${ok ? '<span style="color:#7dff9a">✔</span>' : ''}</div>`).join('')
+        + `<div class="sub">　獎勵：${taskReward(tk)}${tk.type === 'deliver' ? '（倉庫＋背包的物品都算）' : ''}</div>`
+        + (can ? `<button class="big" data-act="claim" style="margin-top:8px">${tk.type === 'deliver' ? '📦 交付物品' : '✅ 回報任務'}</button>　` : '');
+    }
+    body += `<button data-act="npcShop" style="margin-top:8px">🛒 看看商品</button>`;
   }
   $('centerWin').innerHTML = `<h3>🦝 浣熊</h3>${body}<button data-act="cancel" style="float:right">離開</button>`;
 }
 
-// --- 中央：CRT 螢幕（任務） ---
+// --- 中央：CRT 螢幕（任務紀錄） ---
 function renderCRT() {
   const tk = curTask();
   const list = TASKS.map((t, i) => i < taskIndex() ? `<div class="dim">[完成] ${t.name}</div>`
     : i === taskIndex() ? `<div><b>[進行] ${t.name}</b></div>` : `<div class="dim">[鎖定] ？？？？</div>`).join('');
   let detail;
   if (!tk) detail = `<div>&gt; 所有任務已完成。你已經逃離了這個地區。</div>`;
-  else {
-    let cond, can;
-    if (tk.type === 'deliver') {
-      cond = tk.items.map(([id, n]) => `<div>  - ${ITEMS[id].name} ${Math.min(countHome(id), n)}/${n} ${countHome(id) >= n ? '[OK]' : ''}</div>`).join('');
-      can = questCanClaim(tk);
-    } else if (tk.type === 'killExtract') {
-      cond = `<div>  - 消滅怪物 ${save.task.prog}/${tk.n} ${save.task.prog >= tk.n ? '[OK]' : ''}</div><div>  - 之後活著撤離 ${save.task.ext ? '[OK]' : ''}</div>`;
-      can = questCanClaim(tk);
-    } else { cond = `<div>  - 進度 ${save.task.prog}/${tk.n} ${save.task.prog >= tk.n ? '[OK]' : ''}</div>`; can = questCanClaim(tk); }
-    const rw = tk.final ? '逃離地區（通關）' : [...(tk.unlock || []).map(k => `開放${UNLOCK_NAME[k]}`), tk.reward.money ? '$' + tk.reward.money : '', ...(tk.reward.items || []).map(([id, n]) => `${ITEMS[id].name} ×${n}`)].filter(Boolean).join('、');
+  else {   // 第 215 項：這裡只能看，任務找浣熊回報
+    const cond = taskConds(tk).map(([t, ok]) => `<div>  - ${t} ${ok ? '[OK]' : ''}</div>`).join(''), can = questCanClaim(tk);
     detail = `<div>&gt; 任務 ${taskIndex() + 1}/${TASKS.length}：<b>${tk.name}</b></div><div style="margin:4px 0">${tk.desc}</div>${cond}
-      <div class="dim" style="margin-top:4px">獎勵：${rw}${tk.type === 'deliver' ? '　（倉庫＋背包的物品都算）' : ''}</div>
-      ${tk.npc ? `<div style="margin-top:8px">&gt; ${can ? '東西找到了，拿去給門口的浣熊' : '找到之後，拿去給門口的浣熊'}</div>`
-               : `<button data-act="claim" ${can ? '' : 'disabled'} style="margin-top:8px">${tk.type === 'deliver' ? '&gt; 交付物品' : '&gt; 領取獎勵'}</button>`}`;
+      <div class="dim" style="margin-top:4px">獎勵：${taskReward(tk)}${tk.type === 'deliver' ? '　（倉庫＋背包的物品都算）' : ''}</div>
+      <div style="margin-top:8px">&gt; ${npcDown() ? (can ? '東西找到了，拿去給門口的浣熊' : '找到之後，拿去給門口的浣熊') : can ? '條件達成，去找浣熊回報' : '完成後去找浣熊回報'}</div>`;
   }
   $('centerWin').innerHTML = `<div>C:\\&gt; TASKLOG.EXE <span class="cur">█</span></div><div class="dim">========================================</div>
     ${list}<div class="dim">========================================</div>${detail}
@@ -510,14 +522,17 @@ const ACTIONS = {
     if (!questClaim()) { toast('東西還不夠'); return; }
     beep(1000, .2, .08, 'sine');
     toast(`完成任務「${tk.name}」！　🔓 浣熊把櫃台整理好了，商店開張`);
+    ui.npcSay = ['……呼。藥效開始了，謝謝你，我欠你一條命。', '這裡本來是我的店。東西都亂成一團了……我先把櫃台整理出來。', '之後有什麼事，就到櫃台找我。'];
   },
-  claim() {                                                  // 任務規則在 03b_quests.js 的 questClaim
-    if (curTask() && curTask().npc) return;                  // 第 214 項：這種任務要找浣熊交
+  npcShop() { openStation('shop'); return STOP; },           // 第 215 項：從浣熊的對話打開商店
+  claim() {                                                  // 第 215 項：找浣熊回報任務（任務規則在 03b_quests.js 的 questClaim）
+    if (curTask() && curTask().npc) return;                  // 第 214 項：救援浣熊要用 npcGive
     const tk = questClaim();
     if (!tk) { toast('任務條件還沒達成'); return; }           // 第 5 步補上的檢查：原本只靠按鈕變灰擋住
     beep(1000, .2, .08, 'sine');
     if (tk.final) { syncLoadout(); writeSave(); showVictory(); return STOP; }
     toast(`完成任務「${tk.name}」！` + (tk.unlock ? `　🔓 開放：${tk.unlock.map(k => UNLOCK_NAME[k]).join('、')}` : ''));
+    ui.npcSay = ['做得好！', ...(tk.unlock || []).map(k => BUILT_TALK[k]).filter(Boolean)];
   },
   talent(el) {
     const k = el.dataset.k;
@@ -815,8 +830,9 @@ function cheatMoney() {
 if (!CHEAT) $('cheatBtn').remove();
 // ===== 金手指 結束 =====
 
-function openStation(id) {
-  closeWindows(); ui.panel = id;
+// at：在哪個設備旁邊打開的（走開了就關掉用；第 215 項：在櫃台和浣熊說話時，panel 是 npc、at 是 shop）
+function openStation(id, at = id) {
+  closeWindows(); ui.panel = id; ui.at = at;
   if (id === 'shop') shopTab = 'all';                      // 每次打開商店都從「全部」開始
   if (id === 'crt' || id === 'exit' || id === 'bed' || id === 'lab' || id === 'npc') { if (id === 'crt') $('centerWin').classList.add('crt'); show('centerWin'); }
   else { show('leftPanel'); show('rightPanel'); }
@@ -824,7 +840,7 @@ function openStation(id) {
 }
 function homeKey(code) {
   if (code === 'Escape') closeWindows();
-  else if (code === 'KeyE') { if (ui.panel) closeWindows(); else { const s = nearestStation(); if (s && !isOpen(s.id)) { toast(junkMsg(s.id)); beep(220, .08, .05, 'square'); } else if (s) openStation(s.id); } }
+  else if (code === 'KeyE') { if (ui.panel) closeWindows(); else { const s = nearestStation(); if (s && !isOpen(s.id)) { toast(junkMsg(s.id)); beep(220, .08, .05, 'square'); } else if (s) s.id === 'shop' ? openStation('npc', 'shop') : openStation(s.id); } }   // 第 215 項：櫃台先和浣熊說話
   else if (code === 'Tab') { const open = ui.view; closeWindows(); if (!open) { ui.view = true; show('rightPanel'); refreshPanels(); } }
   else if (anyUI()) return;
   else if (code === 'Space') startRoll();

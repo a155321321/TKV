@@ -6,9 +6,9 @@
 // x, y 是「站在這裡按 E 可以互動」的位置；box 是設備在畫面上的範圍（靠近時會閃黃框）
 const OX = 384;                    // 地下室往右移的距離（24 格 × 16 像素）
 const STATIONS = [
-  { id: 'shop',    name: '商人（商店）',           x: 80,  y: 90,  box: [30, 12, 100, 70] },
+  { id: 'shop',    name: '浣熊（任務、商店）',     x: 80,  y: 90,  box: [30, 12, 100, 70] },
   { id: 'printer', name: '3D 列印機（設施升級）', x: 176, y: 58,  box: [159, 12, 34, 36] },
-  { id: 'crt',     name: 'CRT 螢幕（任務）',       x: 280, y: 58,  box: [254, 16, 52, 32] },
+  { id: 'crt',     name: 'CRT 螢幕（任務紀錄）',   x: 280, y: 58,  box: [254, 16, 52, 32] },
   { id: 'stash',   name: '倉庫',                   x: 216, y: 150, box: [175, 159, 82, 34], r: 48 },   // r：互動範圍（倉庫比較寬，範圍加大）
   { id: 'bed',     name: '床（睡覺）',             x: 78,  y: 176, box: [15, 159, 50, 34], r: 39 },   // 互動範圍 ×1.5
   { id: 'lab',     name: '藥水研究台（天賦）',     x: 120, y: 150, box: [94, 159, 52, 34] },
@@ -237,7 +237,7 @@ function updateHome(dt) {
   const p = player;
   syncRangeGate();
   updatePlayer(dt);                    // 移動、耐力、翻滾、換彈、射擊（和出擊共用；射擊只有在靶場裡可以）
-  if (ui.panel) { const s = STATIONS.find(s => s.id === ui.panel); if (dist(s, p) > (s.r || 26) + 18) closeWindows(); }   // 走開了就關掉
+  if (ui.panel) { const s = STATIONS.find(s => s.id === (ui.at || ui.panel)); if (dist(s, p) > (s.r || 26) + 18) closeWindows(); }   // 走開了就關掉
   // 進靶場時記下彈匣，離開時還原 → 在靶場打掉、補滿的子彈都不算數
   const nowIn = inRange();
   R.free = nowIn;                                            // 只有靶場裡免費；靶場外換彈要扣背包裡的子彈
@@ -357,7 +357,7 @@ function updateHomeHUD() {
   $('homeMoney').innerHTML = `💰 $${save.money}　<span style="color:#9be8ff;font-size:21px">Lv${info.lv}（${info.need ? info.cur + '/' + info.need : 'MAX'} XP）</span>`
     + (pts > 0 ? `<div style="color:#7dff9a;font-size:20px">✨ 有 ${pts} 點天賦點，到藥水研究台研究</div>` : '');
   const tk = curTask();
-  $('homeTask').textContent = tk ? `📋 目前任務：${tk.name}（到 CRT 螢幕查看）` : '📋 所有任務完成';
+  $('homeTask').textContent = tk ? `📋 目前任務：${tk.name}（${npcDown() ? '把藥拿給門口的浣熊' : '找浣熊回報'}）` : '📋 所有任務完成';
   $('homeClock').textContent = clockText(save.clock);
   updateEquipBar();
   const s = anyUI() ? null : nearestStation();
