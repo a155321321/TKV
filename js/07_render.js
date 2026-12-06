@@ -1494,6 +1494,7 @@ function mapBase(Wm, Hm) {
   g.imageSmoothingEnabled = false;
   g.drawImage(M.canvas, 0, 0, Wm, Hm);
   g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, 0, Wm, Hm);
+  mapFadeForest(g, Wm, Hm);
   // 建築：畫成屋頂的顏色（看不到裡面的隔間、家具），外面一圈深色；門口畫成亮色的小缺口
   for (const b of M.buildings || []) {
     const x = b.x * T, y = b.y * T, w = b.w * T, h = b.h * T;
@@ -1529,6 +1530,29 @@ function mapBase(Wm, Hm) {
   item((x, y) => { g.fillStyle = '#ff5a4a'; for (const k of [0, 5, 10]) g.fillRect(x + k, y - 1, 3, 3); }, '封鎖線');
   item((x, y) => { g.fillStyle = '#6dff8f'; g.beginPath(); g.arc(x + 6, y, 4.5, 0, 7); g.fill(); }, '缺口');
   return (M._mapBase = cv);
+}
+// 第 224 項：地圖上小鎮外面的樹林越遠越暗，最後融進視窗的底色（看不出整張地圖是正方形）
+// 小鎮範圍＝M.land；通往外面的馬路也算（撤離點在路的盡頭，要看得到）
+function mapFadeForest(g, Wm, Hm) {
+  if (!M.land) return;
+  const w = M.w, h = M.h, d = new Int16Array(w * h).fill(-1), q = [];
+  for (let i = 0; i < w * h; i++) if (M.land[i] || (M.zone[i] === 0 && M.t[i] !== T_WALL)) { d[i] = 0; q.push(i); }
+  for (let k = 0; k < q.length; k++) {                       // 一格一格往外算「離小鎮幾格」
+    const i = q[k], x = i % w, y = i / w | 0;
+    for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+      if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+      const j = ny * w + nx; if (d[j] >= 0) continue;
+      d[j] = d[i] + 1; q.push(j);
+    }
+  }
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const c = cv.getContext('2d'), img = c.createImageData(w, h);
+  for (let i = 0; i < w * h; i++) {
+    const a = Math.max(0, Math.min(1, (d[i] - 1.5) / 5));    // 離小鎮 2 格開始變暗，7 格以外全暗
+    img.data[i * 4] = 0x19; img.data[i * 4 + 1] = 0x1a; img.data[i * 4 + 2] = 0x1e; img.data[i * 4 + 3] = Math.round(a * 255);
+  }
+  c.putImageData(img, 0, 0);
+  g.save(); g.imageSmoothingEnabled = true; g.drawImage(cv, 0, 0, Wm, Hm); g.restore();   // 放大時邊緣自動變柔和
 }
 // 自己的位置：黃色箭頭（指向瞄準的方向），k＝大小倍率
 function mapArrow(g, x, y, ang, k = 1) {
