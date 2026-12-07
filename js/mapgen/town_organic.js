@@ -368,19 +368,35 @@ MG.organicTown = function (G, ) {
             if (arms <= 2) {
               // 轉彎：兩條直的路（2～3 格寬）直角相接、轉角外面沒有別的路 → 整理成標準的 L 形：內側、外側都只削掉轉角那 1 格，前後路寬都一樣
               //   （斜著轉過去的大彎、外面還有路的，維持原樣）
-              let wH = 0; while (wH < 4 && isRoad(cx + sx * 5, cy - sy * (wH + 1))) wH++;   // 橫的那條路多寬
-              let wV = 0; while (wV < 4 && isRoad(cx - sx * (wV + 1), cy + sy * 5)) wV++;   // 直的那條路多寬
+              // 第 243 項：寬的路（3 格）也一樣整理——兩條路離轉角 5～8 格的地方都要是直的、寬度不變（斜著轉過去的大彎量不出固定寬度 → 維持原樣）
+              const widthH = k => { let w = 0; while (w < 5 && isRoad(cx + sx * k, cy - sy * (w + 1))) w++; return w; };   // 橫的那條路多寬
+              const widthV = k => { let w = 0; while (w < 5 && isRoad(cx - sx * (w + 1), cy + sy * k)) w++; return w; };   // 直的那條路多寬
+              const wH = widthH(5), wV = widthV(5);
               if (wH < 2 || wH > 3 || wV < 2 || wV > 3) continue;
-              let clean = true;
-              for (let j = 1; j <= wH + 1 && clean; j++) if (isRoad(cx - sx * (wV + 1), cy - sy * j)) clean = false;
-              for (let i = 1; i <= wV && clean; i++) if (isRoad(cx - sx * i, cy - sy * (wH + 1))) clean = false;
-              if (!clean) continue;
+              if (![6, 7, 8].every(k => widthH(k) === wH && widthV(k) === wV)) continue;
+              // 轉角外側多出來的一大塊柏油（L 形外面的路）→ 改成人行道；有東西擋著、或拿掉會讓附近的路斷開，就不整理
+              const extra = [];
+              //   範圍：L 形外側，包含兩條路靠近轉角那幾格往外凸出來的部分（離轉角 4 格內）
+              for (let j = -4; j <= wH + 5; j++) for (let i = -4; i <= wV + 5; i++) if ((i > wV || j > wH) && isRoad(cx - sx * i, cy - sy * j)) extra.push([cx - sx * i, cy - sy * j]);
+              if (extra.length > 24 || !extra.every(([x, y]) => free(x, y))) continue;
+              if (extra.length) {
+                const parts = () => {                                 // 轉角附近（半徑 9 格）的路分成幾塊
+                  const seen2 = new Set(); let n = 0;
+                  for (let y = oy - 9; y <= oy + 9; y++) for (let x = ox - 9; x <= ox + 9; x++) {
+                    if (!isRoad(x, y) || seen2.has(x + ',' + y)) continue; n++; const st2 = [[x, y]]; seen2.add(x + ',' + y);
+                    while (st2.length) { const [px, py] = st2.pop(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const qx = px + a, qy = py + b; if (Math.abs(qx - ox) > 9 || Math.abs(qy - oy) > 9 || !isRoad(qx, qy) || seen2.has(qx + ',' + qy)) continue; seen2.add(qx + ',' + qy); st2.push([qx, qy]); } }
+                  }
+                  return n;
+                };
+                const n0 = parts(); for (const [x, y] of extra) setZ(x, y, 1);
+                if (parts() > n0) { for (const [x, y] of extra) setZ(x, y, 0); continue; }
+              }
               const E = [cx - sx * wV, cy - sy * wH];                                       // 外側最外面那一格（削掉）
               const want = [];
               for (let j = 1; j <= wH; j++) for (let i = -3; i <= wV; i++) want.push([cx - sx * i, cy - sy * j]);   // 橫的路接到轉角
               for (let i = 1; i <= wV; i++) for (let j = 0; j <= 3; j++) want.push([cx - sx * i, cy + sy * j]);     // 直的路接到轉角
               const fill = want.filter(([x, y]) => !(x === E[0] && y === E[1]) && !isRoad(x, y));
-              if (!fill.every(([x, y]) => soft(x, y)) || (isRoad(...E) && !free(...E))) continue;
+              if (!fill.every(([x, y]) => soft(x, y)) || (isRoad(...E) && !free(...E))) { for (const [x, y] of extra) setZ(x, y, 0); continue; }
               for (const [x, y] of tri) if (x !== cx || y !== cy) { set(x, y, T_G); setZ(x, y, 1); }   // 內側也削掉 1 格（轉角那一格留著當路）：內外兩側都斜一格，看起來路寬一樣
               for (const [x, y] of fill) toRoad(x, y);
               if (isRoad(...E)) setZ(E[0], E[1], 1);
