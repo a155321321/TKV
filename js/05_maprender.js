@@ -197,11 +197,74 @@ const HOUSE_WALLS = [
   { k: 'siding', base: '#88a080' },                                    // 橫木板：淡綠
   { k: 'siding', base: '#c2b48c' },                                    // 橫木板：奶油色
 ];
-function houseWallMat(b) {
+// 第 226 項：每棟民房還有損壞程度 b.dmg（0 完好 30%、1 破舊 45%、2 嚴重 25%），只畫在外牆上（室內的隔間牆不壞）
+// 材質編號＝10＋外牆種類＋損壞程度×16
+function houseWallMat(b, edge) {
   if (b.wallK === undefined) b.wallK = Math.random() * HOUSE_WALLS.length | 0;
-  return 10 + b.wallK;
+  if (b.dmg === undefined) { const r = Math.random(); b.dmg = r < .3 ? 0 : r < .75 ? 1 : 2; }
+  return 10 + b.wallK + (edge ? b.dmg * 16 : 0);
+}
+const tileHash = (a, b) => { let h = Math.imul(a, 73856093) ^ Math.imul(b, 19349663); h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; };
+// 外牆的損壞：裂縫、藤蔓、塗鴉（破舊以上）；燒焦、破洞釘木板（嚴重）
+function wallDamage(g, X, Y, dmg) {
+  const R_ = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  const tx = X / TILE | 0, ty = Y / TILE | 0, hh = tileHash(tx, ty);
+  if (dmg === 2) {                                                // 燒焦：以 2×2 格為一塊算，相鄰幾格的黑色連成一大片
+    const bx = tx >> 1, by = ty >> 1, bh = tileHash(bx + 999, by);
+    if (bh % 10 < 4) {
+      const cx = (bx * 2 + 1) * TILE + (bh >> 4) % 9 - 4, cy = (by * 2 + 1) * TILE + (bh >> 8) % 9 - 4;
+      const gr = g.createRadialGradient(cx, cy, 2, cx, cy, 20);
+      gr.addColorStop(0, 'rgba(14,10,8,.82)'); gr.addColorStop(.55, 'rgba(24,16,10,.45)'); gr.addColorStop(1, 'rgba(24,16,10,0)');
+      g.fillStyle = gr; g.fillRect(X, Y, TILE, TILE);
+    }
+  }
+  if (hh % 10 < (dmg === 2 ? 4 : 3)) {                             // 裂縫：從上往下歪歪斜斜的細線
+    let x = X + 3 + (hh >> 4) % 10, y = Y + 2 + (hh >> 8) % 3;
+    g.fillStyle = 'rgba(30,24,20,.75)';
+    for (let k = 0; k < 9; k++) { g.fillRect(x, y, 1, 1); y++; x += ((hh >> (k + 10)) & 3) === 0 ? -1 : ((hh >> (k + 10)) & 3) === 1 ? 1 : 0; if (k === 4 && hh & 1) g.fillRect(x + 1, y, 2, 1); }
+  }
+  const vh = (hh >> 12) % 13;
+  if (vh < 3) {                                                   // 藤蔓：從牆腳往上爬
+    for (let k = 0; k < 3; k++) {
+      const vx = X + 1 + ((hh >> (k * 3)) % 13), top = Y + 4 + ((hh >> (k * 4 + 2)) % 8);
+      R_(vx, top, 1, Y + 15 - top, '#2e4424');
+      for (let y = top; y < Y + 14; y += 3) R_(vx + ((y >> 1) & 1 ? 1 : -1), y, 2, 2, (y + k) % 2 ? '#4a6e34' : '#3a5a2a');
+    }
+  }
+  if (hh % 31 === 7) {                                            // 塗鴉：一筆彎彎曲曲的噴漆
+    g.fillStyle = ['#d04a8a', '#4ab8d0', '#e0c040', '#e8e8e0'][(hh >> 5) & 3];
+    for (let k = 0; k < 12; k++) g.fillRect(X + 2 + k, Y + 7 + Math.round(Math.sin(k * .9 + hh) * 2.5), 1, 2);
+  }
+  if (dmg === 2 && hh % 17 === 3) {                               // 破洞，用木板釘起來
+    R_(X + 3, Y + 4, 10, 8, '#141210'); R_(X + 2, Y + 5, 1, 5, '#141210'); R_(X + 13, Y + 6, 1, 4, '#141210');
+    for (const py of [Y + 4, Y + 9]) { R_(X + 1, py, 14, 3, '#8a6a44'); R_(X + 1, py + 2, 14, 1, '#5e4428'); R_(X + 2, py + 1, 1, 1, '#2a2420'); R_(X + 13, py + 1, 1, 1, '#2a2420'); }
+  }
+}
+// 窗戶的損壞：破舊＝偶爾裂開；嚴重＝打破（黑洞＋碎玻璃）或釘上木板。gx,gy,gw,gh＝玻璃的範圍
+function winDamage(g, X, Y, dmg, gx, gy, gw, gh) {
+  if (!dmg) return;
+  const R_ = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  const r = tileHash(X / TILE | 0, (Y / TILE | 0) + 500) % 100;
+  if (dmg === 2 && r < 30) {                                      // 釘木板
+    R_(gx, gy, gw, gh, '#1a1c1e');
+    const hz = gw >= gh;
+    for (let k = 0; k < 2; k++) {
+      if (hz) { const x = gx + 1 + k * (gw / 2 | 0); R_(x, Y + 2, 3, 12, '#8a6a44'); R_(x + 2, Y + 2, 1, 12, '#5e4428'); R_(x + 1, Y + 3, 1, 1, '#2a2420'); R_(x + 1, Y + 12, 1, 1, '#2a2420'); }
+      else { const y = gy + 1 + k * (gh / 2 | 0); R_(X + 2, y, 12, 3, '#8a6a44'); R_(X + 2, y + 2, 12, 1, '#5e4428'); R_(X + 3, y + 1, 1, 1, '#2a2420'); R_(X + 12, y + 1, 1, 1, '#2a2420'); }
+    }
+  } else if (dmg === 2 && r < 70 || dmg === 1 && r < 20) {        // 打破（嚴重）／裂開（破舊）
+    const cx = gx + gw / 2 + (r % 5) - 2, cy = gy + gh / 2 + (r % 3) - 1;
+    if (dmg === 2) {                                              // 中間一個黑洞，邊緣是尖尖的碎玻璃
+      g.fillStyle = '#16191c'; g.beginPath();
+      const n = 7; for (let k = 0; k < n; k++) { const a = k / n * 6.283, rr = (k % 2 ? .25 : .5) * Math.min(gw, gh) + (r >> k & 1); g.lineTo(cx + Math.cos(a) * rr * (gw / Math.min(gw, gh)) * .8, cy + Math.sin(a) * rr * (gh / Math.min(gw, gh)) * .8); }
+      g.closePath(); g.fill();
+    }
+    g.fillStyle = 'rgba(230,245,255,.8)';                         // 裂痕：從中心往外放射的白線
+    for (let k = 0; k < 4; k++) { const a = k * 1.6 + r; for (let d = 2; d < 7; d++) { const px = Math.round(cx + Math.cos(a) * d), py = Math.round(cy + Math.sin(a) * d); if (px >= gx && px < gx + gw && py >= gy && py < gy + gh) g.fillRect(px, py, 1, 1); } }
+  }
 }
 function wallTile(g, X, Y, mat, s) {
+  if (mat >= 26) { wallTile(g, X, Y, 10 + (mat - 10) % 16, s); wallDamage(g, X, Y, (mat - 10) >> 4); return; }   // 第 226 項：損壞過的外牆＝原本的牆＋損壞
   const R_ = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
   const hw = mat >= 10 ? HOUSE_WALLS[mat - 10] : null, h = (s * 7 + 3) % 11;   // h：每格不一樣的小變化（斑點、掉漆的位置）
   if (hw && hw.k === 'brick') {                                 // 磚（三種顏色）
@@ -263,12 +326,14 @@ function winTile(g, X, Y, mat, horiz, pL, pR, pU, pD) {
     if (pL) R_(X, Y + 4, 1, 8, '#4a5058');                     // 中間的細窗櫺
     if (!pL) { R_(x0 + 2, Y + 5, 4, 1, '#d8f0ff'); R_(x0 + 2, Y + 6, 1, 2, '#d8f0ff'); }   // 反光（只在第一格）
     if (!pL && !pR) R_(X + 7, Y + 4, 1, 8, '#3a4048');
+    if (mat >= 26) { const gx = x0 + (pL ? 0 : 1); winDamage(g, X, Y, (mat - 10) >> 4, gx, Y + 4, x1 - (pR ? 0 : 1) - gx, 8); }   // 第 226 項
   } else {
     const y0 = Y + (pU ? 0 : 2), y1 = Y + TILE - (pD ? 0 : 2);
     R_(X + 3, y0, 10, y1 - y0, '#3a4048'); R_(X + 4, y0 + (pU ? 0 : 1), 8, y1 - y0 - (pU ? 0 : 1) - (pD ? 0 : 1), '#7ab8d8');
     if (pU) R_(X + 4, Y, 8, 1, '#4a5058');
     if (!pU) { R_(X + 5, y0 + 2, 1, 4, '#d8f0ff'); R_(X + 6, y0 + 2, 2, 1, '#d8f0ff'); }
     if (!pU && !pD) R_(X + 4, Y + 7, 8, 1, '#3a4048');
+    if (mat >= 26) { const gy = y0 + (pU ? 0 : 1); winDamage(g, X, Y, (mat - 10) >> 4, X + 4, gy, 8, y1 - (pD ? 0 : 1) - gy); }   // 第 226 項
   }
 }
 // 二樓的樣子（每棟畫一次存起來）：地板、外牆、窗戶、家具、樓梯；外圍一圈陰影表示「比較高」
@@ -283,7 +348,7 @@ function makeUpperCanvas(b) {
       drawStairWall(g, X, Y, y + b.y - up.well.r0 - 1, x + b.x - up.well.c0, b, 1);
       continue;
     }
-    const mat = b.type === 'house' ? houseWallMat(b) : b.type === 'cabin' ? 2 : 0;   // 二樓的牆也跟著建築的材質（第 146 項；第 225 項：民房有好幾種外牆）
+    const mat = b.type === 'house' ? houseWallMat(b, x === 0 || y === 0 || x === b.w - 1 || y === b.h - 1) : b.type === 'cabin' ? 2 : 0;   // 二樓的牆也跟著建築的材質（第 146 項；第 225 項：民房有好幾種外牆）
     if (v === T_WALL) { wallTile(g, X, Y, mat, x + y); continue; }
     if (up.furn[y * b.w + x] === FURN.STAIR_RAIL) { drawStairTile(g, X, Y, FURN.STAIR_RAIL); continue; }   // 樓梯井（欄杆）
     if (v === T_WIN) {                                        // 窗戶：兩格相連畫成一整片（第 145 項）
@@ -1994,7 +2059,7 @@ function renderMapCanvas(M) {
   const wallMat = new Uint8Array(M.w * M.h);
   for (const b of M.buildings || []) for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) {
     const edge = x === b.x || y === b.y || x === b.x + b.w - 1 || y === b.y + b.h - 1;
-    wallMat[y * M.w + x] = b.type === 'house' ? houseWallMat(b) : b.type === 'cabin' ? 2 : b.type === 'office' && !edge ? 3 : b.type === 'warehouse' ? (edge ? 4 : 5) : 0;   // 4、5：倉庫的鐵皮牆（第 160 項）
+    wallMat[y * M.w + x] = b.type === 'house' ? houseWallMat(b, edge) : b.type === 'cabin' ? 2 : b.type === 'office' && !edge ? 3 : b.type === 'warehouse' ? (edge ? 4 : 5) : 0;   // 4、5：倉庫的鐵皮牆（第 160 項）
   }
   // 第 168 項：會擋路的物件（家具、樹幹）畫在 blockL、可以穿過的（灌木、空地的小擺設）畫在 passL，最後各自描邊（黑色／深灰色）再貼回地圖
   const mainG = g, mkL = () => { const L = document.createElement('canvas'); L.width = c.width; L.height = c.height; return L; };
