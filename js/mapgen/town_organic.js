@@ -337,6 +337,13 @@ MG.organicTown = function (G, ) {
       const soft = (x, y) => free(x, y) && (zone[y * W + x] === 1 || zone[y * W + x] === 2);   // 可以鋪成馬路的：人行道、草地（泥土小路、公園外圈不動）
       const notRoad = (x, y) => inMap(x, y, 1) && !isRoad(x, y);
       const toRoad = (x, y) => { set(x, y, T_G); setZ(x, y, 0); };
+      // 第 240 項：這一格路橫的、直的各有幾格連著（最多數到 3）→ 取比較小的＝這一格的路寬
+      const narrowAt = (x, y) => {
+        let h = 1, v = 1;
+        for (let a = x - 1; h < 3 && isRoad(a, y); a--) h++; for (let a = x + 1; h < 3 && isRoad(a, y); a++) h++;
+        for (let b = y - 1; v < 3 && isRoad(x, b); b--) v++; for (let b = y + 1; v < 3 && isRoad(x, b); b++) v++;
+        return Math.min(h, v);
+      };
       for (let round = 0; round < 2; round++) {               // 修掉凸角後可能露出新的斜角（反過來也是）→ 整套做兩輪
         // ① 路口的斜角補成直角：(cx, cy) 是轉角那一格，人行道在 (sx, sy) 那個方向
         for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) for (let cy = 4; cy < H - 4; cy++) for (let cx = 4; cx < W - 4; cx++) {
@@ -350,7 +357,23 @@ MG.organicTown = function (G, ) {
             const x = cx + sx * i, y = cy + sy * j; if (!isRoad(x, y)) continue;
             if (i + j > 3 || !free(x, y)) ok = false; else tri.push([x, y]);   // 只補小三角形；再往裡面還有路＝是一條斜路的路口，不動
           }
-          if (ok) for (const [x, y] of tri) { set(x, y, T_G); setZ(x, y, 1); }
+          if (!ok) continue;
+          // 第 240 項：補完不能讓旁邊的路變窄（例如兩條錯開的路在路口接起來，那一段其實是路的一部分）→ 有任何一格路變成只剩 1 格寬就還原
+          const box = []; for (let j = -3; j <= 7; j++) for (let i = -3; i <= 7; i++) { const x = cx + sx * i, y = cy + sy * j; if (isRoad(x, y) && narrowAt(x, y) >= 2) box.push([x, y]); }
+          for (const [x, y] of tri) { set(x, y, T_G); setZ(x, y, 1); }
+          const bad = box.filter(([x, y]) => isRoad(x, y) && narrowAt(x, y) < 2);
+          if (bad.length) {
+            // 那一段路其實是往旁邊錯開 1 格（路歪了一格）→ 試著把變窄的那幾格往另一邊補 1 格，讓路變直；補不了（有建築、門口等）就整個還原
+            const add = [];
+            for (const [x, y] of bad) {
+              let h = 1; for (let a = x - 1; isRoad(a, y) && h < 2; a--) h++; for (let a = x + 1; isRoad(a, y) && h < 2; a++) h++;
+              const [X, Y] = h < 2 ? [x - sx, y] : [x, y - sy];
+              if (!isRoad(X, Y) && !add.some(q => q[0] === X && q[1] === Y)) add.push([X, Y]);
+            }
+            let fine = add.every(([X, Y]) => soft(X, Y));
+            if (fine) { for (const q of add) { q.push(zone[q[1] * W + q[0]]); toRoad(q[0], q[1]); } fine = !box.some(([x, y]) => isRoad(x, y) && narrowAt(x, y) < 2) && add.every(([X, Y]) => narrowAt(X, Y) >= 2); if (!fine) for (const [X, Y, z0] of add) setZ(X, Y, z0); }
+            if (!fine) for (const [x, y] of tri) setZ(x, y, 0);
+          }
         }
         // ② 路中間的小塊石板
         const seen = new Uint8Array(W * H);
@@ -376,6 +399,16 @@ MG.organicTown = function (G, ) {
             if ([[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => isRoad(x + a, y + b)).length >= 3) { toRoad(x, y); n++; }
           }
         }
+      }
+      // ④ 第 240 項：最後檢查路寬——直的一段路只剩 1 格寬（兩旁都不是路），而且接著的路是 2 格以上 → 往寬路多出來的那一邊補 1 格，和前後的路一樣寬
+      for (const [ax, ay, nx, ny] of [[1, 0, 0, 1], [0, 1, 1, 0]]) for (let y = 3; y < H - 3; y++) for (let x = 3; x < W - 3; x++) {
+        const one = a => { const X = x + ax * a, Y = y + ay * a; return isRoad(X, Y) && !isRoad(X + nx, Y + ny) && !isRoad(X - nx, Y - ny); };
+        if (!one(0) || one(-1)) continue;
+        let L = 0; while (L < 12 && one(L)) L++;
+        const side = a => { const X = x + ax * a, Y = y + ay * a; if (!isRoad(X, Y)) return 0; return isRoad(X + nx, Y + ny) ? 1 : isRoad(X - nx, Y - ny) ? -1 : 0; };   // 接著的那一格路，多出來的車道在哪一邊
+        const s = side(-1) || side(L); if (!s) continue;
+        const cells = []; for (let a = 0; a < L; a++) cells.push([x + ax * a + nx * s, y + ay * a + ny * s]);
+        if (cells.every(([X, Y]) => soft(X, Y))) for (const [X, Y] of cells) toRoad(X, Y);
       }
       sidewalk();                                             // 鋪成馬路的草地旁邊，補上人行道
     }
