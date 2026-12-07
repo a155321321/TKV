@@ -873,9 +873,10 @@ function gableRoof(g, b, W, H, rand) {
   const horiz = W >= H, L = horiz ? W : H, D = horiz ? H : W, mid = Math.round(D / 2);   // 屋脊沿著長邊
   const R = (u, v, w, h, c) => { g.fillStyle = c; horiz ? g.fillRect(u, v, w, h) : g.fillRect(v, u, h, w); };   // u：沿屋脊、v：垂直屋脊
   const style = b.type === 'house' ? ROOF_KINDS[b.roofK] : 'tile';   // 第 229 項：民房的屋頂有瓦片、瀝青瓦、鐵皮三種斜屋頂
+  let rc = b.col;                                                    // 屋脊、屋簷用的顏色（跟著屋頂種類）
   const slope = v => { const lit = v < mid, t = lit ? v / mid : (v - mid) / (D - mid); return lit ? .04 + t * .14 : -.18 - (1 - t) * .12; };
   if (style === 'shingle') {                                        // 瀝青瓦：顏色偏暗（屋頂色混深灰）、一片片寬寬平平的；磨白的、掉了露出木板的
-    const col = mixHex(b.col, '#3a3a3e', .55);
+    const col = rc = mixHex(b.col, '#3a3a3e', .55);
     for (let v = 0; v < D; v += 4) {
       const row = v / 4 | 0, base = slope(v);
       for (let u = -(row % 2) * 4; u < L; u += 8) {
@@ -887,7 +888,7 @@ function gableRoof(g, b, W, H, rand) {
       R(0, v < mid ? v : v + 3, L, 1, 'rgba(0,0,0,.28)');
     }
   } else if (style === 'metal') {                                   // 鐵皮浪板：從屋脊往屋簷的直紋、幾片生鏽、鏽水往下流
-    const col = ['#7a8288', '#6a7c70', '#8a6a5e'][rand() * 3 | 0];  // 鍍鋅灰、褪色綠、褪色紅
+    const col = rc = ['#7a8288', '#6a7c70', '#8a6a5e'][rand() * 3 | 0];  // 鍍鋅灰、褪色綠、褪色紅
     for (let v = 0; v < D; v++) R(0, v, L, 1, shade(col, slope(v)));
     for (let u = 0; u < L; u += 3) { R(u, 0, 1, D, 'rgba(255,255,255,.12)'); R(u + 1, 0, 1, D, 'rgba(0,0,0,.18)'); }
     for (let u = 0; u < L; u += 24) {
@@ -916,18 +917,20 @@ function gableRoof(g, b, W, H, rand) {
     R(0, lit ? v : v + 2, L, 1, 'rgba(0,0,0,.24)');                // 每排瓦片的陰影線（朝屋簷那一側）
   }
   // 屋脊蓋瓦：一條比較深的帶子，上緣一條亮線，暗面那側多一條影子
-  R(0, mid - 2, L, 4, shade(b.col, -.32));
-  R(0, mid - 2, L, 1, shade(b.col, .32));
+  R(0, mid - 2, L, 4, shade(rc, -.32));
+  R(0, mid - 2, L, 1, shade(rc, .32));
   R(0, mid + 2, L, 1, 'rgba(0,0,0,.35)');
   for (let u = 3; u < L; u += 5) R(u, mid - 1, 1, 3, 'rgba(0,0,0,.3)');
   // 兩端的封簷板、四周屋簷
-  R(0, 0, 2, D, shade(b.col, -.5)); R(L - 2, 0, 2, D, shade(b.col, -.5));
-  R(0, 0, L, 1, shade(b.col, .25));                                 // 亮面那側的屋簷反光
+  R(0, 0, 2, D, shade(rc, -.5)); R(L - 2, 0, 2, D, shade(rc, -.5));
+  R(0, 0, L, 1, shade(rc, .25));                                    // 亮面那側的屋簷反光
   g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 1; g.strokeRect(.5, .5, W - 1, H - 1);
   // 煙囪（民房才有）：放在亮面斜坡上，右下角有影子
+  const occ = [];                                                    // 屋頂上已經放了東西的範圍（u, v, 長, 寬），小物件不要疊在一起
   if (b.type === 'house' && style !== 'metal' && rand() < .8) {
     const u = Math.round(L * (.2 + rand() * .55)), v = Math.max(3, Math.round(mid * .35));
     const [cx, cy] = horiz ? [u, v] : [v, u];
+    occ.push([u - 2, v - 2, 10, 11]);
     g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(cx + 2, cy + 2, 6, 7);
     g.fillStyle = '#6e4638'; g.fillRect(cx, cy, 6, 7);
     g.fillStyle = '#8a5a48'; g.fillRect(cx, cy, 6, 1);
@@ -936,6 +939,81 @@ function gableRoof(g, b, W, H, rand) {
   }
   // 雨水污痕
   for (let i = 0; i < 3; i++) { g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(rand() * W | 0, rand() * H | 0, 4 + rand() * 8 | 0, 2 + rand() * 4 | 0); }
+  if (b.type === 'house') roofProps(g, b, horiz, L, D, mid, occ, rand);
+}
+// 第 230 項：民房斜屋頂上的小物件（隨機）：太陽能板、電視天線、衛星小耳朵、掉在屋頂上的雜物（樹枝、輪胎、塑膠袋）
+// 位置用 u（沿屋脊）、v（垂直屋脊）找空位，畫的時候換成真正的 x, y；光從左上來，影子往右下
+function roofProps(g, b, horiz, L, D, mid, occ, rand) {
+  const XY = (u, v) => horiz ? [u, v] : [v, u];
+  const free = (u, v, lu, lv) => u >= 3 && v >= 2 && u + lu <= L - 3 && v + lv <= D - 2 && !occ.some(([a, c, la, lc]) => u < a + la && u + lu > a && v < c + lc && v + lv > c);
+  const spot = (lu, lv, v0, v1) => {                                 // 在 v0～v1 之間隨機找一個空位
+    for (let k = 0; k < 12; k++) { const u = 3 + rand() * (L - 6 - lu) | 0, v = v0 + rand() * Math.max(1, v1 - v0 - lv) | 0; if (free(u, v, lu, lv)) { occ.push([u - 1, v - 1, lu + 2, lv + 2]); return [u, v]; } }
+    return null;
+  };
+  const F = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  const UV = (u, v, lu, lv, c) => { const [x, y] = XY(u, v); g.fillStyle = c; horiz ? g.fillRect(x, y, lu, lv) : g.fillRect(x, y, lv, lu); };
+  if (rand() < .25 && mid >= 12) {                                   // 太陽能板：亮面斜坡上一排 2～3 片（深藍、白格線、銀框），偶爾一片裂掉
+    const n = 2 + (rand() * 2 | 0), lu = n * 11 + 1, p = spot(lu, 9, 2, mid - 2);
+    if (p) {
+      const [u, v] = p;
+      UV(u + 2, v + 2, lu, 9, 'rgba(0,0,0,.35)'); UV(u, v, lu, 9, '#a4aab0');
+      for (let i = 0; i < n; i++) {
+        UV(u + 1 + i * 11, v + 1, 10, 7, '#1e2a4a');
+        for (let k = 3; k < 10; k += 3) UV(u + 1 + i * 11 + k, v + 1, 1, 7, '#3a4c78');
+        UV(u + 1 + i * 11, v + 4, 10, 1, '#3a4c78');
+        UV(u + 2 + i * 11, v + 2, 2, 1, 'rgba(200,220,255,.5)');        // 反光
+        if (rand() < .25) { UV(u + 4 + i * 11, v + 2, 1, 5, '#c8d4e8'); UV(u + 5 + i * 11, v + 3, 2, 1, '#c8d4e8'); UV(u + 3 + i * 11, v + 5, 1, 2, '#c8d4e8'); }   // 裂掉
+      }
+    }
+  }
+  if (rand() < .35) {                                                // 電視天線：屋脊上一根桿子＋幾根橫的天線（魚骨）
+    const p = spot(14, 9, mid - 5, mid + 5);
+    if (p) {
+      const [u, v] = p, [x, y] = XY(u, v + 4), bent = rand() < .3;    // 有的被風吹歪
+      g.save(); g.translate(x, y); if (!horiz) g.rotate(Math.PI / 2); if (bent) g.rotate(-.35);
+      F(2, 2, 14, 1, 'rgba(0,0,0,.35)');
+      for (let k = 0; k < 4; k++) F(3 + k * 3 + 1, -3 + k * .5 + 2 | 0, 1, 7 - k, 'rgba(0,0,0,.35)');
+      F(0, 0, 14, 1, '#9a9ea2');
+      for (let k = 0; k < 4; k++) F(3 + k * 3, -3 + k * .5 | 0, 1, 7 - k, '#b4b8bc');
+      F(0, -1, 2, 3, '#5a5e62');
+      g.restore();
+    }
+  }
+  if (rand() < .2) {                                                 // 衛星小耳朵：一個淡灰色的圓盤＋伸出去的接收頭
+    const p = spot(9, 9, 2, D - 2);
+    if (p) {
+      const [u, v] = p, [x, y] = XY(u + 4, v + 4);
+      g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.arc(x + 2, y + 2, 4, 0, 7); g.fill();
+      g.fillStyle = '#8a8c8a'; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill();
+      g.fillStyle = '#d8d8d2'; g.beginPath(); g.arc(x - .5, y - .5, 3.2, 0, 7); g.fill();
+      F(x, y, 4, 1, '#5a5c5a'); F(x + 3, y - 1, 2, 2, '#3a3c3a');      // 接收頭
+    }
+  }
+  const nJunk = (b.dmg === 2 ? 2 : b.dmg === 1 ? 1 : 0) + (rand() < .3 ? 1 : 0);   // 雜物：越破的房子越多
+  for (let i = 0; i < nJunk; i++) {
+    const kind = rand() * 3 | 0;
+    if (kind === 0) {                                                // 樹枝：一根彎彎的褐色樹枝＋幾根小枝＋幾片葉子
+      const p = spot(14, 6, 2, D - 2); if (!p) continue;
+      const [u, v] = p, [x, y] = XY(u, v + 3);
+      g.save(); g.translate(x, y); g.rotate((rand() - .5) * 1.2 + (horiz ? 0 : Math.PI / 2));
+      F(1, 1, 13, 1, 'rgba(0,0,0,.3)'); F(0, 0, 13, 1, '#5a3c22'); F(4, -2, 1, 2, '#5a3c22'); F(8, 1, 1, 2, '#5a3c22'); F(10, -1, 1, 1, '#5a3c22');
+      for (const [lx, ly] of [[3, -3], [7, 2], [11, -2], [13, 1]]) F(lx, ly, 2, 2, rand() < .5 ? '#4a6a30' : '#6a7a34');
+      g.restore();
+    } else if (kind === 1) {                                         // 舊輪胎：黑色的圈
+      const p = spot(9, 9, 2, D - 2); if (!p) continue;
+      const [u, v] = p, [x, y] = XY(u + 4, v + 4);
+      g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.arc(x + 2, y + 2, 4, 0, 7); g.fill();
+      g.fillStyle = '#1e1e20'; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill();
+      g.fillStyle = '#3a3a3e'; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill();
+      g.fillStyle = '#141416'; g.beginPath(); g.arc(x, y, 1.6, 0, 7); g.fill();
+      F(x - 3, y - 2, 2, 1, 'rgba(255,255,255,.18)');
+    } else {                                                         // 塑膠袋：皺皺的一小團（白／藍／紅）
+      const p = spot(6, 5, 2, D - 2); if (!p) continue;
+      const [u, v] = p, [x, y] = XY(u, v), c = ['#e4e2da', '#5a7ac0', '#c05048'][rand() * 3 | 0];
+      F(x + 1, y + 1, 6, 4, 'rgba(0,0,0,.25)'); F(x, y + 1, 6, 3, c); F(x + 1, y, 3, 1, c); F(x + 4, y + 3, 2, 2, c);
+      F(x + 1, y + 1, 2, 1, shade(c, .3)); F(x + 3, y + 2, 2, 1, shade(c, -.25));
+    }
+  }
 }
 // 招牌的位置（屋頂座標）：預設在屋頂正中間；如果擋到門口（門開在附近的牆上），就往上或往下移開
 function signRect(b) {
