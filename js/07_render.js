@@ -859,7 +859,7 @@ function drawFacade(g, b, W, FH, rand) {
     for (let i = 0; i < W * FH / 40; i++) R(rand() * W | 0, rand() * FH | 0, 1, 1, shade(col, (rand() - .5) * .2));
   }
   for (let i = 0; i < 3; i++) R(rand() * W | 0, rand() * FH * .5 | 0, 2, 4 + rand() * 8 | 0, 'rgba(0,0,0,.1)');   // 雨水污痕
-  if (dmg) for (let ty = 0; ty * TILE < FH; ty++) for (let tx = 0; tx < b.w; tx++) wallDamage(g, tx * TILE, ty * TILE, dmg, b.x, b.y + 50, true);   // 第 227 項：裂縫、藤蔓、破洞釘木板（第 228 項：不畫燒焦）
+  if (dmg) for (let ty = 0; ty * TILE < FH; ty++) for (let tx = 0; tx < b.w; tx++) wallDamage(g, tx * TILE, ty * TILE, dmg, b.x, b.y + 50);   // 第 227 項：裂縫、藤蔓、破洞釘木板（燒焦第 236 項已全部拿掉）
   const two = !!b.up, tall = two && FH >= 3 * TILE;     // tall：3 格高的外牆（下面 2 格一樓、上面 1 格二樓）
   const floorY = tall ? TILE : FH / 2;                  // 樓板線的位置
   if (two) { R(0, floorY - 1, W, 2, shade(col, -.35)); R(0, floorY + 1, W, 1, shade(col, .15)); }   // 樓板線
