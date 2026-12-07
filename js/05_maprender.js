@@ -866,24 +866,48 @@ function roundRoadTiles(g, M, GROUND) {
 function organicRoadMarks(g, M) {
   const W = M.w, road = (x, y) => x >= 0 && y >= 0 && x < W && y < M.h && M.zone[y * W + x] === 0 && M.t[y * W + x] !== T_WALL;
   const R_ = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  // 第 235 項：兩條路並排合成的大馬路——中間（原本的分隔島）畫兩道實線的雙黃線（不能跨越）
+  const med = new Map(); for (const [x, y, m] of M.medians || []) med.set(y * W + x, m);
+  for (const [x, y, m] of M.medians || []) {
+    const X = x * TILE, Y = y * TILE;
+    // 雙黃線兩端各縮 3 格（停在斑馬線前後，不伸進路口）：這一格往前、往後都還要有 3 格以上的中線才畫
+    const [ax, ay] = m === 1 ? [0, 1] : [1, 0];
+    const runOK = s => { for (let k = 1; k <= 3; k++) if (med.get((y + ay * k * s) * W + x + ax * k * s) !== m) return false; return true; };
+    if (!runOK(1) || !runOK(-1)) continue;
+    if (m === 1) {                                              // 直的分隔島（路在左右兩邊）：同一排連著的分隔島格子一起算中線
+      if (med.get(y * W + x - 1) === 1) continue;
+      let x1 = x; while (med.get(y * W + x1 + 1) === 1) x1++;
+      const cx = (X + (x1 + 1) * TILE) / 2; R_(cx - 4, Y, 2, TILE, '#c9a040'); R_(cx + 2, Y, 2, TILE, '#c9a040');
+      // 那一邊是 2 格寬的支線（沒有自己的中線）→ 兩格中間畫白色虛線車道線（3 格寬的主幹道，原本的黃線已經改成白色）
+      if (y % 3 !== 2) for (const [r0, s] of [[x - 1, -1], [x1 + 1, 1]]) if (road(r0, y) && road(r0 + s, y) && !road(r0 + 2 * s, y)) R_((s < 0 ? r0 : r0 + 1) * TILE - 1, Y + 2, 2, 12, '#b8b8b0');
+    } else {
+      if (med.get((y - 1) * W + x) === 2) continue;
+      let y1 = y; while (med.get((y1 + 1) * W + x) === 2) y1++;
+      const cy = (Y + (y1 + 1) * TILE) / 2; R_(X, cy - 4, TILE, 2, '#c9a040'); R_(X, cy + 2, TILE, 2, '#c9a040');
+      if (x % 3 !== 2) for (const [r0, s] of [[y - 1, -1], [y1 + 1, 1]]) if (road(x, r0) && road(x, r0 + s) && !road(x, r0 + 2 * s)) R_(X + 2, (s < 0 ? r0 : r0 + 1) * TILE - 1, 12, 2, '#b8b8b0');
+    }
+  }
+  const nearMed = (x, y, px, py) => { for (let k = 1; k <= 3; k++) if (med.has((y + py * k) * W + x + px * k)) return true; return false; };   // 往這一邊 3 格內是大馬路的中線
   for (const L of M.roadLines || []) {
     if (L.w !== 3 || L.pts.length < 4) continue;
     const T = L.pts.map(([px, py]) => [Math.floor(px / TILE), Math.floor(py / TILE)]);
     const dirAt = i => { const a = T[Math.max(0, i - 1)], b = T[Math.min(T.length - 1, i + 1)]; return [Math.sign(b[0] - a[0]), Math.sign(b[1] - a[1])]; };
     const junc = T.map(([x, y], i) => {                         // 這一點的兩旁（路邊再往外 1～2 格）有路接進來 → 路口
       const [dx, dy] = dirAt(i), px = -dy, py = dx;
-      return [2, 3].some(k => road(x + px * k, y + py * k) || road(x - px * k, y - py * k));
+      // 第 235 項：那一邊是合成大馬路的另一半（中間是雙黃線）→ 不算路口
+      return [2, 3].some(k => (road(x + px * k, y + py * k) && !nearMed(x, y, px, py)) || (road(x - px * k, y - py * k) && !nearMed(x, y, -px, -py)));
     });
+    const lane = T.map(([x, y], i) => { const [dx, dy] = dirAt(i); return nearMed(x, y, -dy, dx) || nearMed(x, y, dy, -dx); });   // 第 235 項：這一段是大馬路的一半 → 中線改成白色車道線
     const nearJ = i => { for (let k = -3; k <= 3; k++) if (junc[i + k]) return true; return false; };
     const bend = i => { const a = dirAt(i - 1), b = dirAt(i + 1); return a[0] !== b[0] || a[1] !== b[1]; };
     for (let i = 2; i < T.length - 2; i++) {
       if (nearJ(i) || bend(i) || i % 3 === 2) continue;
       if (M.uturns && M.uturns.length && Math.min(T[i][0], T[i][1], W - 1 - T[i][0], M.h - 1 - T[i][1]) < 11) continue;   // 第 184 項：檢查站前面黃線停掉
-      const [x, y] = T[i], [dx, dy] = dirAt(i), X = x * TILE, Y = y * TILE;
+      const [x, y] = T[i], [dx, dy] = dirAt(i), X = x * TILE, Y = y * TILE, lc = lane[i] ? '#b8b8b0' : '#c9a040';   // 第 235 項：白色車道線／黃色中線
       if (!road(x, y)) continue;
-      if (dy === 0) R_(X + 2, Y + 7, 12, 2, '#c9a040');
-      else if (dx === 0) R_(X + 7, Y + 2, 2, 12, '#c9a040');
-      else for (let k = 0; k < 6; k++) R_(X + 4 + k * 1.6 * (dx > 0 ? 1 : -1) + (dx > 0 ? 0 : 8), Y + 4 + k * 1.6 * (dy > 0 ? 1 : -1) + (dy > 0 ? 0 : 8), 2, 2, '#c9a040');   // 斜的
+      if (dy === 0) R_(X + 2, Y + 7, 12, 2, lc);
+      else if (dx === 0) R_(X + 7, Y + 2, 2, 12, lc);
+      else for (let k = 0; k < 6; k++) R_(X + 4 + k * 1.6 * (dx > 0 ? 1 : -1) + (dx > 0 ? 0 : 8), Y + 4 + k * 1.6 * (dy > 0 ? 1 : -1) + (dy > 0 ? 0 : 8), 2, 2, lc);   // 斜的
     }
     // 斑馬線：每一段連續的路口，前後各退 3 格畫一道
     for (let i = 1; i < T.length - 1; i++) {
@@ -893,7 +917,9 @@ function organicRoadMarks(g, M) {
         if (j < 1 || j >= T.length - 1 || bend(j) || junc[j]) continue;
         const [x, y] = T[j], [dx, dy] = dirAt(j);
         if (dx && dy) continue;                                // 斜的那一段不畫
-        for (let k = -1; k <= 1; k++) {
+        const ks = [-1, 0, 1];                                 // 第 235 項：大馬路的斑馬線一路畫過整條路（往兩邊多畫，直到不是路為止，最多 4 格）
+        for (const s of [-1, 1]) for (let k = 2; k <= 5; k++) { const tx = dy ? x + k * s : x, ty = dx ? y + k * s : y; if (!road(tx, ty) || !nearMed(x, y, dy ? s : 0, dx ? s : 0)) break; ks.push(k * s); }
+        for (const k of ks) {
           const tx = dy ? x + k : x, ty = dx ? y + k : y, X = tx * TILE, Y = ty * TILE;
           if (!road(tx, ty)) continue;
           if (dx) for (let s = 1; s < 16; s += 5) R_(X + 2, Y + s, 12, 3, '#c8c8c0');   // 橫的路：橫條紋一排排疊下去

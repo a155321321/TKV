@@ -297,6 +297,29 @@ MG.organicTown = function (G, ) {
       if (!outdoor(x, y) || !buildings.some(b => x >= b.x - 8 && x < b.x + b.w + 8 && y >= b.y - 8 && y < b.y + b.h + 8)) continue;
       addContainer('crate', x, y); n--;
     }
+    // ⑥-b 第 235 項：兩條馬路並排、中間只隔 1～2 格（人行道或草地）→ 中間也鋪成馬路，變成一條寬的大馬路（3～4 線道），不留細細的分隔島
+    //   只看直的、橫的並排（兩邊都要是 2 格以上的路）；要連續 4 格以上才算（路口、轉角那種一兩格的縫不動）
+    //   記下中間那幾格（G.medians）：畫標線時這裡畫雙黃線，兩旁原本的黃色中線改成白色車道線
+    {
+      const boxAt = new Set(containers.map(c => c.tx + ',' + c.ty));
+      const gapOK = (x, y) => { if (!inMap(x, y, 1)) return false; const i = y * W + x, o = occ[i]; return !isRoad(x, y) && get(x, y) === T_G && !furn[i] && (zone[i] === 1 || zone[i] === 2) && o !== 1 && o !== 2 && o !== 3 && !doors.has(x + ',' + y) && !boxAt.has(x + ',' + y); };
+      const wide2 = (x, y, dx, dy) => isRoad(x, y) && isRoad(x + dx, y + dy);   // 這一邊是 2 格以上的路
+      const mark = new Uint8Array(W * H);                     // 1：左右兩邊是路（分隔島是直的）、2：上下兩邊是路（分隔島是橫的）
+      for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
+        if (!gapOK(x, y)) continue;
+        const i = y * W + x;
+        if ((wide2(x - 1, y, -1, 0) && (wide2(x + 1, y, 1, 0) || (gapOK(x + 1, y) && wide2(x + 2, y, 1, 0)))) || (wide2(x + 1, y, 1, 0) && gapOK(x - 1, y) && wide2(x - 2, y, -1, 0))) mark[i] = 1;
+        else if ((wide2(x, y - 1, 0, -1) && (wide2(x, y + 1, 0, 1) || (gapOK(x, y + 1) && wide2(x, y + 2, 0, 1)))) || (wide2(x, y + 1, 0, 1) && gapOK(x, y - 1) && wide2(x, y - 2, 0, -1))) mark[i] = 2;
+      }
+      const medians = G.medians = [];
+      for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
+        const m = mark[y * W + x]; if (!m) continue;
+        const [dx, dy] = m === 1 ? [0, 1] : [1, 0];            // 分隔島延伸的方向
+        let n = 1; for (let k = 1; k < 4 && mark[(y + dy * k) * W + x + dx * k] === m; k++) n++; for (let k = 1; k < 4 && mark[(y - dy * k) * W + x - dx * k] === m; k++) n++;
+        if (n >= 4) medians.push([x, y, m]);
+      }
+      for (const [x, y] of medians) { set(x, y, T_G); setZ(x, y, 0); }
+    }
     sidewalk();                                               // 支線、環接好之後，再補一次路旁的人行道（只補在草地上）
     // 鎮暴警察：從超市、辦公室、公園裡隨機挑 2 個地方
     riotSpots.sort(() => Math.random() - .5).slice(0, 2).forEach(placeRiot);
