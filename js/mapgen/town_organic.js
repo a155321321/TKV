@@ -56,7 +56,7 @@ MG.organicTown = function (G, ) {
     mkTrunk(true); mkTrunk(false); if (Math.random() < .6) mkTrunk(Math.random() < .5);
     const sidewalk = () => {                                  // 主幹道兩旁一格人行道
       for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
-        if (zone[y * W + x] !== 2 || occ[y * W + x] || get(x, y) !== T_G) continue;
+        if (zone[y * W + x] !== 2 || (occ[y * W + x] && occ[y * W + x] !== 5) || get(x, y) !== T_G) continue;   // 第 233 項：小鎮外面（occ 5）也鋪：穿過森林的馬路兩旁照樣有人行道
         let n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (isRoad(x + dx, y + dy)) n++;
         if (n) setZ(x, y, 1);
       }
@@ -343,7 +343,7 @@ MG.organicTown = function (G, ) {
     for (let i = 0; i < W * H; i++) if (land[i]) { fd[i] = 0; q.push(i); }
     for (let h = 0; h < q.length; h++) { const i = q[h], x = i % W, y = i / W | 0; if (fd[i] >= 3) continue; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + a, ny = y + b, j = ny * W + nx; if (nx < 0 || ny < 0 || nx >= W || ny >= H || fd[j] !== 255) continue; fd[j] = fd[i] + 1; q.push(j); } }
     for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
-      const i = y * W + x; if (land[i] || isRoad(x, y)) continue;
+      const i = y * W + x; if (land[i] || isRoad(x, y) || zone[i] === 1) continue;   // 第 233 項：馬路旁的人行道也留著
       const v = get(x, y); if (!(v === T_G || v === T_TREE || v === T_BUSH)) continue;
       set(x, y, fd[i] <= 2 && Math.random() < (fd[i] === 1 ? .45 : .3) ? T_TREE : T_WALL);
     }

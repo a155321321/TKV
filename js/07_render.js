@@ -1748,7 +1748,7 @@ function mapBase(Wm, Hm) {
 function mapFadeForest(g, Wm, Hm) {
   if (!M.land) return;
   const w = M.w, h = M.h, d = new Int16Array(w * h).fill(-1), q = [];
-  for (let i = 0; i < w * h; i++) if (M.land[i] || (M.zone[i] === 0 && M.t[i] !== T_WALL)) { d[i] = 0; q.push(i); }
+  for (let i = 0; i < w * h; i++) if (M.land[i] || (M.zone[i] <= 1 && M.t[i] !== T_WALL)) { d[i] = 0; q.push(i); }   // 第 233 項：森林裡馬路旁的人行道也算
   for (let k = 0; k < q.length; k++) {                       // 一格一格往外算「離小鎮幾格」
     const i = q[k], x = i % w, y = i / w | 0;
     for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {

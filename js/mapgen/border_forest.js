@@ -29,5 +29,22 @@ MG.borderForest = function (G) {
     if (inBand && Math.random() < .88) { set(x, y, Math.random() < (k === 1 ? .35 : .75) ? T_TREE : T_BUSH); n++; }
     else if (fringe && Math.random() < .3) { set(x, y, T_BUSH); n++; }
   }
+  // 第 233 項：不規則形狀的小鎮——森林邊緣往小鎮裡 1～4 格種零星的大樹（越靠近森林越多），偶爾配一叢灌木
+  //   看起來森林是慢慢稀疏下來的，不是一片空地直接撞到一整片森林。樹和樹之間至少隔一格（不然下一步會被改成灌木）
+  if (G.land) {
+    const { land } = G, fd = new Uint8Array(W * H).fill(9), q = [];
+    for (let i = 0; i < W * H; i++) if (!land[i]) { fd[i] = 0; q.push(i); }
+    for (let h = 0; h < q.length; h++) { const i = q[h], x = i % W, y = i / W | 0; if (fd[i] >= 4) continue; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + a, ny = y + b, j = ny * W + nx; if (nx < 0 || ny < 0 || nx >= W || ny >= H || fd[j] !== 9) continue; fd[j] = fd[i] + 1; q.push(j); } }
+    const treeNear = (x, y) => { for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if ((a || b) && land[(y + b) * W + x + a] && get(x + a, y + b) === T_TREE) return true; return false; };
+    const P_TREE = [0, .16, .11, .06, .03], P_BUSH = [0, .1, .06, .03, 0];
+    let e = 0;
+    for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
+      const i = y * W + x, d = fd[i]; if (!land[i] || d < 1 || d > 4 || !free(x, y)) continue;
+      const r = Math.random();
+      if (r < P_TREE[d]) { if (!treeNear(x, y)) { set(x, y, T_TREE); e++; } }
+      else if (r < P_TREE[d] + P_BUSH[d]) { set(x, y, T_BUSH); e++; }
+    }
+    G.edgeTrees = e;                                             // 測試用
+  }
   G.borderTrees = n;                                             // 測試用
 };
