@@ -863,14 +863,16 @@ function drawFacade(g, b, W, FH, rand) {
 const ROOF_KINDS = ['tile', 'shingle', 'metal', 'flat'];
 function houseRoofK(b) {
   if (b.roofK === undefined) { const r = Math.random(); b.roofK = r < .45 ? 0 : r < .7 ? 1 : r < .85 ? 2 : 3; }
+  if (b.hip === undefined) b.hip = b.roofK !== 3 && Math.random() < .4;   // 第 231 項：斜屋頂有 4 成是四坡頂
   return b.roofK;
 }
 function mixHex(a, c, t) {                  // 兩個顏色混合（t＝c 佔的比例），回傳 #rrggbb
   const p = parseInt(a.slice(1), 16), q = parseInt(c.slice(1), 16), m = s => Math.round((p >> s & 255) * (1 - t) + (q >> s & 255) * t);
   return '#' + [16, 8, 0].map(s => m(s).toString(16).padStart(2, '0')).join('');
 }
-function gableRoof(g, b, W, H, rand) {
-  const horiz = W >= H, L = horiz ? W : H, D = horiz ? H : W, mid = Math.round(D / 2);   // 屋脊沿著長邊
+// opt.horiz：指定屋脊方向（四坡頂兩端的三角形用，跟主屋脊垂直）；opt.texOnly：只畫斜面的材質（不畫屋脊、煙囪、小物件）
+function gableRoof(g, b, W, H, rand, opt = {}) {
+  const horiz = opt.horiz !== undefined ? opt.horiz : W >= H, L = horiz ? W : H, D = horiz ? H : W, mid = Math.round(D / 2);   // 屋脊沿著長邊
   const R = (u, v, w, h, c) => { g.fillStyle = c; horiz ? g.fillRect(u, v, w, h) : g.fillRect(v, u, h, w); };   // u：沿屋脊、v：垂直屋脊
   const style = b.type === 'house' ? ROOF_KINDS[b.roofK] : 'tile';   // 第 229 項：民房的屋頂有瓦片、瀝青瓦、鐵皮三種斜屋頂
   let rc = b.col;                                                    // 屋脊、屋簷用的顏色（跟著屋頂種類）
@@ -888,7 +890,8 @@ function gableRoof(g, b, W, H, rand) {
       R(0, v < mid ? v : v + 3, L, 1, 'rgba(0,0,0,.28)');
     }
   } else if (style === 'metal') {                                   // 鐵皮浪板：從屋脊往屋簷的直紋、幾片生鏽、鏽水往下流
-    const col = rc = ['#7a8288', '#6a7c70', '#8a6a5e'][rand() * 3 | 0];  // 鍍鋅灰、褪色綠、褪色紅
+    if (!b.metalC) b.metalC = ['#7a8288', '#6a7c70', '#8a6a5e'][rand() * 3 | 0];   // 鍍鋅灰、褪色綠、褪色紅（記住，四坡頂的兩端同一色）
+    const col = rc = b.metalC;
     for (let v = 0; v < D; v++) R(0, v, L, 1, shade(col, slope(v)));
     for (let u = 0; u < L; u += 3) { R(u, 0, 1, D, 'rgba(255,255,255,.12)'); R(u + 1, 0, 1, D, 'rgba(0,0,0,.18)'); }
     for (let u = 0; u < L; u += 24) {
@@ -916,13 +919,33 @@ function gableRoof(g, b, W, H, rand) {
     }
     R(0, lit ? v : v + 2, L, 1, 'rgba(0,0,0,.24)');                // 每排瓦片的陰影線（朝屋簷那一側）
   }
-  // 屋脊蓋瓦：一條比較深的帶子，上緣一條亮線，暗面那側多一條影子
-  R(0, mid - 2, L, 4, shade(rc, -.32));
-  R(0, mid - 2, L, 1, shade(rc, .32));
-  R(0, mid + 2, L, 1, 'rgba(0,0,0,.35)');
-  for (let u = 3; u < L; u += 5) R(u, mid - 1, 1, 3, 'rgba(0,0,0,.3)');
-  // 兩端的封簷板、四周屋簷
-  R(0, 0, 2, D, shade(rc, -.5)); R(L - 2, 0, 2, D, shade(rc, -.5));
+  if (opt.texOnly) return;
+  // 第 231 項：四坡頂（四面都往下斜）——兩端各一個三角形斜面（瓦片方向轉 90 度、左邊亮右邊暗），屋脊變短，四個角各一條斜脊
+  const hip = b.type === 'house' && b.hip, ins = hip ? Math.min(mid, (L >> 1) - 2) : 0;
+  if (hip) {
+    const tc = document.createElement('canvas'); tc.width = W; tc.height = H;
+    gableRoof(tc.getContext('2d'), b, W, H, rand, { horiz: !horiz, texOnly: true });   // 轉 90 度的斜面材質
+    const tri = (pts, dark) => {
+      g.save(); g.beginPath(); pts.forEach(([u, v], k) => { const [x, y] = horiz ? [u, v] : [v, u]; k ? g.lineTo(x, y) : g.moveTo(x, y); }); g.closePath(); g.clip();
+      g.drawImage(tc, 0, 0); if (dark) { g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(0, 0, W, H); }
+      g.restore();
+    };
+    tri([[0, 0], [ins, mid], [0, D]], false); tri([[L, 0], [L - ins, mid], [L, D]], true);
+    const hipLine = (u0, v0, u1, v1) => {                            // 斜脊：一條深色的粗線＋一條亮線
+      const P = (u, v) => horiz ? [u, v] : [v, u], [x0, y0] = P(u0, v0), [x1, y1] = P(u1, v1);
+      g.lineCap = 'round';
+      g.strokeStyle = shade(rc, -.32); g.lineWidth = 3; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+      g.strokeStyle = shade(rc, .2); g.lineWidth = 1; g.beginPath(); g.moveTo(x0 - .5, y0 - .5); g.lineTo(x1 - .5, y1 - .5); g.stroke();
+    };
+    hipLine(1, 1, ins, mid); hipLine(1, D - 1, ins, mid); hipLine(L - 1, 1, L - ins, mid); hipLine(L - 1, D - 1, L - ins, mid);
+  }
+  // 屋脊蓋瓦：一條比較深的帶子，上緣一條亮線，暗面那側多一條影子（四坡頂的屋脊比較短）
+  R(ins, mid - 2, L - ins * 2, 4, shade(rc, -.32));
+  R(ins, mid - 2, L - ins * 2, 1, shade(rc, .32));
+  R(ins, mid + 2, L - ins * 2, 1, 'rgba(0,0,0,.35)');
+  for (let u = ins + 3; u < L - ins; u += 5) R(u, mid - 1, 1, 3, 'rgba(0,0,0,.3)');
+  // 兩端的封簷板、四周屋簷（四坡頂沒有封簷板）
+  if (!hip) { R(0, 0, 2, D, shade(rc, -.5)); R(L - 2, 0, 2, D, shade(rc, -.5)); }
   R(0, 0, L, 1, shade(rc, .25));                                    // 亮面那側的屋簷反光
   g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 1; g.strokeRect(.5, .5, W - 1, H - 1);
   // 煙囪（民房才有）：放在亮面斜坡上，右下角有影子
