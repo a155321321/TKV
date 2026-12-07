@@ -16,7 +16,7 @@ MG.makeOffice = function (G, lx, ly) {
       innerWall(wx, ly + 1, wx, ly + 8);
       const dy = ly + 2 + rnd(5); innerDoor(wx, dy, wx, dy + 1);
     }
-    furnIf(lx + 12, ly + 6, 3, 1, FURN.REGISTER);                         // 接待櫃台
+    furnIf(lx + 12, ly + 6, 2, 1, FURN.REGISTER);                         // 接待櫃台（第 244 項：2 格寬，右邊留 1 格走道——大廳只有 3 格寬，3 格的櫃台會把正門進來的路整個堵死）
     officeWing(lx, ly, rnd(4)); officeWing(lx + 15, ly, rnd(4));
     for (let i = ri(3, 4); i > 0; i--) guard('raider', lx + 1, ly + 1, OW - 2, 8);
     riotSpots.push([lx + 1, ly + 1, OW - 2, 8, T_FLOOR]);

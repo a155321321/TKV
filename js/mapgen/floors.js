@@ -48,7 +48,8 @@ MG.addUpperFloors = function (G) {
     };
     const ds = [...doors].map(s => s.split(',').map(Number)).filter(([x, y]) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
     const seen = new Set(); if (!ds.length) return { seen, ds, walk };
-    seen.add(ds[0].join()); const q = [ds[0]];
+    // 第 244 項：從這棟的每一個門出發一起算（以前只從第一個門算：那個門剛好被擋住時，檢查形同沒做，樓梯間會把整區房間關起來）
+    const q = []; for (const d of ds) { seen.add(d.join()); q.push(d); }
     while (q.length) {
       const [x, y] = q.pop();
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
