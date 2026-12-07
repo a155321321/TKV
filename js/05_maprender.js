@@ -185,9 +185,51 @@ function drawRails(g, well, ox = 0, oy = 0) {
 }
 // ---- 牆、窗戶從上面看的樣子（第 145、146 項）----
 // mat：0 水泥（超市、辦公室、加油站、圍牆）、1 磚（民房）、2 木板（小木屋）、3 淺色隔間板（辦公室內牆）
+// 第 225 項：民房的外牆有好幾種（每棟隨機挑一種，存在 b.wallK）；材質編號＝10＋在這個表裡的位置
+const HOUSE_WALLS = [
+  { k: 'brick', base: '#8a5a44', hi: '#a8735a', line: '#5e3a2a' },     // 紅磚（原本的樣子）
+  { k: 'brick', base: '#5e4436', hi: '#76584a', line: '#3e2a20' },     // 深棕磚
+  { k: 'brick', base: '#74706a', hi: '#8c8882', line: '#4c4844' },     // 灰磚
+  { k: 'plaster', base: '#b8a684', hi: '#cbbb9a' },                    // 米黃灰泥
+  { k: 'plaster', base: '#a88a62', hi: '#bc9e76' },                    // 土黃灰泥
+  { k: 'white', base: '#c4c2b8', hi: '#dad8ce' },                      // 白色外牆
+  { k: 'siding', base: '#7e98a4' },                                    // 橫木板：淡藍
+  { k: 'siding', base: '#88a080' },                                    // 橫木板：淡綠
+  { k: 'siding', base: '#c2b48c' },                                    // 橫木板：奶油色
+];
+function houseWallMat(b) {
+  if (b.wallK === undefined) b.wallK = Math.random() * HOUSE_WALLS.length | 0;
+  return 10 + b.wallK;
+}
 function wallTile(g, X, Y, mat, s) {
   const R_ = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
-  if (mat === 1) {                                              // 磚：一排排錯開的磚塊，上面亮、下面一條陰影
+  const hw = mat >= 10 ? HOUSE_WALLS[mat - 10] : null, h = (s * 7 + 3) % 11;   // h：每格不一樣的小變化（斑點、掉漆的位置）
+  if (hw && hw.k === 'brick') {                                 // 磚（三種顏色）
+    R_(X, Y, TILE, TILE, hw.base); R_(X, Y, TILE, 2, hw.hi);
+    for (let r = 0; r < 4; r++) { const y = Y + 2 + r * 3.5 | 0; R_(X, y + 3, TILE, 1, hw.line); for (let k = (r + s) % 2 ? 2 : 6; k < TILE; k += 8) R_(X + k, y, 1, 3, hw.line); }
+    if (h === 2) R_(X + 9, Y + 6, 4, 2, shade(hw.base, .12));   // 偶爾一塊顏色不一樣的磚
+    R_(X, Y + 15, TILE, 1, shade(hw.line, -.35));
+  } else if (hw && hw.k === 'plaster') {                        // 灰泥：平平的牆面＋斑點，偶爾剝落露出裡面的磚
+    R_(X, Y, TILE, TILE, hw.base); R_(X, Y, TILE, 2, hw.hi);
+    g.fillStyle = shade(hw.base, -.12); for (let k = 0; k < 4; k++) g.fillRect(X + (h * 3 + k * 5) % 15, Y + 3 + (h + k * 4) % 10, 1, 1);
+    if (h === 4 || h === 9) {                                   // 剝落：一小塊不規則的磚色＋一圈亮邊
+      const px = X + 3 + h % 5, py = Y + 4 + h % 4;
+      R_(px - 1, py - 1, 7, 6, shade(hw.base, .15)); R_(px, py, 5, 4, '#8a5a44'); R_(px + 5, py + 1, 1, 2, '#8a5a44'); R_(px, py + 2, 5, 1, '#5e3a2a');
+    }
+    R_(X, Y + 12, TILE, 3, 'rgba(60,46,28,.2)');                // 下緣被雨水濺髒
+    R_(X, Y + 15, TILE, 1, shade(hw.base, -.55));
+  } else if (hw && hw.k === 'white') {                          // 白牆：髒髒的白色＋往下流的雨痕
+    R_(X, Y, TILE, TILE, hw.base); R_(X, Y, TILE, 2, hw.hi);
+    g.fillStyle = 'rgba(70,66,56,.22)';
+    g.fillRect(X + 2 + h % 5, Y + 2, 1, 4 + h % 6); g.fillRect(X + 9 + h % 4, Y + 2, 1, 2 + (h * 3) % 8); if (h % 3 === 0) g.fillRect(X + 13, Y + 2, 1, 9);
+    R_(X, Y + 11, TILE, 4, 'rgba(70,66,56,.18)');                // 下緣的污垢
+    R_(X, Y + 15, TILE, 1, '#5a5850');
+  } else if (hw && hw.k === 'siding') {                         // 橫木板：一條條橫的油漆木板，偶爾掉漆露出木頭
+    R_(X, Y, TILE, TILE, hw.base);
+    for (let y = 0; y < 15; y += 4) { R_(X, Y + y, TILE, 1, shade(hw.base, .18)); R_(X, Y + y + 3, TILE, 1, shade(hw.base, -.28)); }
+    if (h === 1 || h === 6) R_(X + 2 + h, Y + 5, 4, 2, '#7a6248');   // 掉漆
+    R_(X, Y + 15, TILE, 1, shade(hw.base, -.6));
+  } else if (mat === 1) {                                       // 磚：一排排錯開的磚塊，上面亮、下面一條陰影
     R_(X, Y, TILE, TILE, '#8a5a44'); R_(X, Y, TILE, 2, '#a8735a');
     for (let r = 0; r < 4; r++) { const y = Y + 2 + r * 3.5 | 0; R_(X, y + 3, TILE, 1, '#5e3a2a'); for (let k = (r + s) % 2 ? 2 : 6; k < TILE; k += 8) R_(X + k, y, 1, 3, '#5e3a2a'); }
     R_(X, Y + 15, TILE, 1, '#3a2418');
@@ -241,7 +283,7 @@ function makeUpperCanvas(b) {
       drawStairWall(g, X, Y, y + b.y - up.well.r0 - 1, x + b.x - up.well.c0, b, 1);
       continue;
     }
-    const mat = b.type === 'house' ? 1 : b.type === 'cabin' ? 2 : 0;   // 二樓的牆也跟著建築的材質（第 146 項）
+    const mat = b.type === 'house' ? houseWallMat(b) : b.type === 'cabin' ? 2 : 0;   // 二樓的牆也跟著建築的材質（第 146 項；第 225 項：民房有好幾種外牆）
     if (v === T_WALL) { wallTile(g, X, Y, mat, x + y); continue; }
     if (up.furn[y * b.w + x] === FURN.STAIR_RAIL) { drawStairTile(g, X, Y, FURN.STAIR_RAIL); continue; }   // 樓梯井（欄杆）
     if (v === T_WIN) {                                        // 窗戶：兩格相連畫成一整片（第 145 項）
@@ -1952,7 +1994,7 @@ function renderMapCanvas(M) {
   const wallMat = new Uint8Array(M.w * M.h);
   for (const b of M.buildings || []) for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) {
     const edge = x === b.x || y === b.y || x === b.x + b.w - 1 || y === b.y + b.h - 1;
-    wallMat[y * M.w + x] = b.type === 'house' ? 1 : b.type === 'cabin' ? 2 : b.type === 'office' && !edge ? 3 : b.type === 'warehouse' ? (edge ? 4 : 5) : 0;   // 4、5：倉庫的鐵皮牆（第 160 項）
+    wallMat[y * M.w + x] = b.type === 'house' ? houseWallMat(b) : b.type === 'cabin' ? 2 : b.type === 'office' && !edge ? 3 : b.type === 'warehouse' ? (edge ? 4 : 5) : 0;   // 4、5：倉庫的鐵皮牆（第 160 項）
   }
   // 第 168 項：會擋路的物件（家具、樹幹）畫在 blockL、可以穿過的（灌木、空地的小擺設）畫在 passL，最後各自描邊（黑色／深灰色）再貼回地圖
   const mainG = g, mkL = () => { const L = document.createElement('canvas'); L.width = c.width; L.height = c.height; return L; };
