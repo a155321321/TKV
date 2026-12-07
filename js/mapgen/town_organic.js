@@ -358,6 +358,35 @@ MG.organicTown = function (G, ) {
             if (i + j > 3 || !free(x, y)) ok = false; else tri.push([x, y]);   // 只補小三角形；再往裡面還有路＝是一條斜路的路口，不動
           }
           if (!ok) continue;
+          // 第 242 項：只補「路口」（3 條以上的路接在一起）；同一條路轉彎（只有 2 條路）的內側斜角是正常的彎道，補成直角反而不自然
+          //   數法：以路口中心為圓心、半徑 7 格的方框繞一圈，數有幾段路穿過去
+          {
+            const ox = cx - sx * 2, oy = cy - sy * 2, ring = [];
+            for (let k = -7; k < 7; k++) ring.push([ox + k, oy - 7]); for (let k = -7; k < 7; k++) ring.push([ox + 7, oy + k]);
+            for (let k = 7; k > -7; k--) ring.push([ox + k, oy + 7]); for (let k = 7; k > -7; k--) ring.push([ox - 7, oy + k]);
+            let arms = 0; for (let k = 0; k < ring.length; k++) if (isRoad(...ring[k]) && !isRoad(...ring[(k + ring.length - 1) % ring.length])) arms++;
+            if (arms <= 2) {
+              // 轉彎：兩條直的路（2～3 格寬）直角相接、轉角外面沒有別的路 → 整理成標準的 L 形：內側、外側都只削掉轉角那 1 格，前後路寬都一樣
+              //   （斜著轉過去的大彎、外面還有路的，維持原樣）
+              let wH = 0; while (wH < 4 && isRoad(cx + sx * 5, cy - sy * (wH + 1))) wH++;   // 橫的那條路多寬
+              let wV = 0; while (wV < 4 && isRoad(cx - sx * (wV + 1), cy + sy * 5)) wV++;   // 直的那條路多寬
+              if (wH < 2 || wH > 3 || wV < 2 || wV > 3) continue;
+              let clean = true;
+              for (let j = 1; j <= wH + 1 && clean; j++) if (isRoad(cx - sx * (wV + 1), cy - sy * j)) clean = false;
+              for (let i = 1; i <= wV && clean; i++) if (isRoad(cx - sx * i, cy - sy * (wH + 1))) clean = false;
+              if (!clean) continue;
+              const E = [cx - sx * wV, cy - sy * wH];                                       // 外側最外面那一格（削掉）
+              const want = [];
+              for (let j = 1; j <= wH; j++) for (let i = -3; i <= wV; i++) want.push([cx - sx * i, cy - sy * j]);   // 橫的路接到轉角
+              for (let i = 1; i <= wV; i++) for (let j = 0; j <= 3; j++) want.push([cx - sx * i, cy + sy * j]);     // 直的路接到轉角
+              const fill = want.filter(([x, y]) => !(x === E[0] && y === E[1]) && !isRoad(x, y));
+              if (!fill.every(([x, y]) => soft(x, y)) || (isRoad(...E) && !free(...E))) continue;
+              for (const [x, y] of tri) if (x !== cx || y !== cy) { set(x, y, T_G); setZ(x, y, 1); }   // 內側也削掉 1 格（轉角那一格留著當路）：內外兩側都斜一格，看起來路寬一樣
+              for (const [x, y] of fill) toRoad(x, y);
+              if (isRoad(...E)) setZ(E[0], E[1], 1);
+              continue;
+            }
+          }
           // 第 240 項：補完不能讓旁邊的路變窄（例如兩條錯開的路在路口接起來，那一段其實是路的一部分）→ 有任何一格路變成只剩 1 格寬就還原
           const box = []; for (let j = -3; j <= 7; j++) for (let i = -3; i <= 7; i++) { const x = cx + sx * i, y = cy + sy * j; if (isRoad(x, y) && narrowAt(x, y) >= 2) box.push([x, y]); }
           for (const [x, y] of tri) { set(x, y, T_G); setZ(x, y, 1); }
