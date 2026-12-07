@@ -693,9 +693,44 @@ function makeRoof(b) {
   const fh = facadeH(b), RH = H - fh * TILE;              // 屋頂往上縮，讓出外牆的位置（太小的房子就不畫外牆）
   if (b.type === 'house') houseRoofK(b);                  // 第 229 項：民房的屋頂種類（平屋頂用 flatRoof 畫）
   (b.type === 'warehouse' ? metalRoof : b.type === 'house' && b.roofK === 3 || b.type === 'market' || b.type === 'office' || b.type === 'shop' || b.type === 'police' ? flatRoof : gableRoof)(g, { ...b, h: b.h - fh }, W, RH, rand);
+  if (b.type === 'house' && b.dmg) roofWear(g, b, W, RH, rand);   // 第 232 項：屋頂跟著損壞程度（青苔、落葉、雜草；嚴重：藍色防水布）
   if (fh) { g.save(); g.translate(0, RH); drawFacade(g, b, W, fh * TILE, rand); g.restore(); }
   roofDamage(g, b, W, RH, fh * TILE, rand);                     // 第 140 項：裂縫、破洞
   return cv;
+}
+// 第 232 項：民房屋頂的破舊程度（b.dmg：1 破舊、2 嚴重；完好的不加東西）
+// 破舊以上：一叢叢青苔、落葉、屋頂上長出的雜草；嚴重：更多，約 3 成蓋一片藍色防水布（四角用磚頭壓著）
+function roofWear(g, b, W, H, rand) {
+  const F = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  const dmg = b.dmg; b.tarp = false;
+  for (let k = (dmg === 2 ? 5 : 3) + (rand() * 3 | 0); k > 0; k--) {   // 青苔：一叢一叢，大多長在屋簷附近
+    const cx = 4 + rand() * (W - 8), cy = rand() < .6 ? (rand() < .5 ? 3 + rand() * 6 : H - 4 - rand() * 6) : 4 + rand() * (H - 8), r = 3 + rand() * 4;
+    for (let i = 0; i < r * r * 1.6; i++) {
+      const a = rand() * 6.28, d = Math.sqrt(rand()) * r;
+      F(cx + Math.cos(a) * d | 0, cy + Math.sin(a) * d * .8 | 0, 1 + (rand() < .3 ? 1 : 0), 1, rand() < .5 ? 'rgba(84,110,52,.6)' : 'rgba(112,134,62,.55)');
+    }
+  }
+  for (let i = W * H / (dmg === 2 ? 70 : 110) | 0; i > 0; i--)       // 落葉：褐色、橘色的小點
+    F(rand() * W | 0, rand() * H | 0, 1 + (rand() < .4 ? 1 : 0), 1, ['#8a5a2a', '#a8702e', '#6a4a24', '#9a8a3a'][rand() * 4 | 0]);
+  for (let k = dmg === 2 ? 4 : 2; k > 0; k--) {                      // 雜草：屋頂縫裡長出來的一小撮
+    const x = 4 + rand() * (W - 8) | 0, y = 4 + rand() * (H - 8) | 0;
+    for (let i = 0; i < 4; i++) F(x + i - 1, y - (i % 2 ? 3 : 2), 1, i % 2 ? 3 : 2, i % 2 ? '#6a8a3a' : '#4a6a2a');
+  }
+  if (dmg < 2) return;
+  if (rand() < .3) {                                                 // 藍色防水布（約 3 成）：蓋住一塊屋頂（有皺摺），四角壓著磚頭
+    const tw = Math.min(W - 10, 26 + rand() * 18 | 0), th = Math.min(H - 8, 18 + rand() * 12 | 0);
+    const tx = 5 + rand() * (W - tw - 10) | 0, ty = 4 + rand() * (H - th - 8) | 0;
+    b.tarp = true;                                                   // 有防水布的屋頂不再挖破洞（防水布就是蓋破洞用的）
+    F(tx + 2, ty + 2, tw, th, 'rgba(0,0,0,.3)');
+    F(tx, ty, tw, th, '#2f6aa8');
+    for (let x = tx + 3; x < tx + tw - 1; x += 5 + (rand() * 4 | 0)) { F(x, ty, 1, th, '#4a86c4'); F(x + 1, ty, 1, th, '#24548a'); }   // 皺摺
+    F(tx, ty, tw, 1, '#5a96d4'); F(tx, ty + th - 1, tw, 1, '#1e4a7a');
+    if (rand() < .5) {                                               // 一角被風掀起：翻過來的三角形（淺一點）
+      g.fillStyle = '#6aa4dc'; g.beginPath(); g.moveTo(tx + tw, ty + th - 7); g.lineTo(tx + tw - 7, ty + th); g.lineTo(tx + tw - 8, ty + th - 8); g.closePath(); g.fill();
+    }
+    for (const [x, y] of [[tx - 1, ty - 1], [tx + tw - 4, ty - 1], [tx - 1, ty + th - 3], [tx + tw - 4, ty + th - 3]])   // 壓著的磚頭
+      if (rand() < .85) { F(x + 1, y + 1, 5, 4, 'rgba(0,0,0,.35)'); F(x, y, 5, 4, '#8a5a44'); F(x, y, 5, 1, '#a8735a'); }
+  }
 }
 // ---- 外牆、屋頂的裂縫和破洞（第 140 項）----
 // 裂縫：屋頂、外牆上幾條彎彎曲曲的細裂痕，外牆偶爾掉了幾塊磚；
@@ -724,7 +759,8 @@ function roofDamage(g, b, W, RH, FH, rand) {
     }
   }
   // 第 148 項：外牆不再有破洞，只有屋頂會破；洞口有厚度（斷面）、碎瓦／鋼筋／木頭碎片、洞下面一小堆掉下來的碎片
-  if (rand() >= .15 || b.w < 5 || b.h < 5) return;
+  const holeP = b.type === 'house' ? [.05, .15, .4][b.dmg || 0] : .15;   // 第 232 項：民房越破，屋頂越容易有破洞（完好 5%、破舊 15%、嚴重 40%）
+  if (rand() >= holeP || b.w < 5 || b.h < 5 || b.tarp) return;
   const flat = b.type === 'house' && b.roofK === 3 || b.type === 'market' || b.type === 'office' || b.type === 'shop' || b.type === 'warehouse' || b.type === 'police';
   const cx = (1.5 + rand() * (b.w - 3)) * TILE, cy = (1.6 + rand() * Math.max(.1, b.h - FH / TILE - 3.2)) * TILE;
   const rx = (1 + rand() * .5) * TILE, ry = rx * (.75 + rand() * .3);
