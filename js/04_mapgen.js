@@ -209,6 +209,8 @@ function genBuiltinMap(mapId) {
   MG.addUpperFloors(G);              // js/mapgen/floors.js
   MG.collectTrees(G);                // js/mapgen/finalize.js
   MG.finalCheck(G);                  // js/mapgen/finalize.js
+  // 第 234 項：照明燈那一格後來被別的東西蓋掉了（例如另一道封鎖線的拒馬、水泥護欄）→ 這盞燈的光也拿掉（不然會有一個飄在半空中的燈面）
+  for (let k = workLights.length - 1; k >= 0; k--) { const l = workLights[k], i = ((l.y - 8) / TILE) * W + (l.x - 8) / TILE; if (furn[i] !== FURN.WORK_LIGHT) workLights.splice(k, 1); }
   const { extracts, hatch, spawn, trees } = G;
   const M = { w: W, h: H, t, containers, spawn, extracts, camp, theme, buildings, doors, zone, fst, furn, lamps, guards, hatch, cars, trees, parkLots, bigCars, tracks, fountains, yards, basements, policeArea, gapTracks, tapeLv, arrowDir, workLights, fieldPaths, roadLines, barLines, uturns, parkGates: parkGatesL, organic: ORGANIC && theme === 'town', land: G.land };
   M.canvas = renderMapCanvas(M);

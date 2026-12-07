@@ -473,6 +473,15 @@ function updateLampSparks() {
   }
 }
 // 燈泡的樣子：地圖上畫的是亮的黃色燈泡；晚上不亮（或閃到暗）的那一下，每一幀把燈泡蓋成灰色
+// 第 234 項：地圖上這一點有沒有被大樹的樹冠蓋住（看樹冠圖在這一點是不是不透明）；只在第一次用到時算一次
+function canopyCovers(px, py) {
+  for (const tr of M.trees || []) {
+    const X = tr.x * TILE - 19, Y = tr.y * TILE - 38, cv = canopyImg(tr.v);
+    if (px < X || py < Y || px >= X + cv.width || py >= Y + cv.height) continue;
+    if (cv.getContext('2d').getImageData(Math.floor(px - X), Math.floor(py - Y), 1, 1).data[3] > 100) return true;
+  }
+  return false;
+}
 function drawLampBulbs(list = M.lamps || []) {             // list：只處理這些路燈（預設全部）
   if (!(nightK() > 0)) return;
   for (const l of list) {
@@ -613,7 +622,10 @@ function drawFog(p, cx, cy, vis, roofMask) {
     const wg = fctx.createRadialGradient(lx, ly, 0, lx, ly, 60);
     wg.addColorStop(0, `rgba(255,248,215,${.3 * nk})`); wg.addColorStop(.25, `rgba(255,244,200,${.14 * nk})`); wg.addColorStop(1, 'rgba(255,240,190,0)');
     fctx.fillStyle = wg; fctx.fillRect(lx - 60, ly - 60, 120, 120);
-    fctx.fillStyle = `rgba(255,255,240,${.9 * nk})`; fctx.fillRect(lx - 4, ly - 2, 8, 3);   // 燈面本身（在黑暗裡也很亮）
+    // 燈面本身（在黑暗裡也很亮）。第 234 項：位置對準地圖上畫的燈頭（以前低了 7 像素，看起來像兩個燈面）；
+    //   燈頭被大樹的樹冠蓋住時不畫（不然會浮在樹冠上面）
+    if (l.hid === undefined) l.hid = canopyCovers(l.x, l.y - 18);
+    if (!l.hid) { fctx.fillStyle = `rgba(255,255,240,${.9 * nk})`; fctx.fillRect(lx - 4, ly - 9, 8, 3); }
   }
   if (nk > 0 && !base) for (const l of M.lamps || []) {                 // 路燈的暖黃光
     const lx = l.x - cx, ly = l.y - cy; if (lx < -60 || ly < -60 || lx > VW + 60 || ly > VH + 60) continue;
