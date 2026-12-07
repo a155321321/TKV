@@ -130,7 +130,10 @@ MG.organicTown = function (G, ) {
     // ③ 支線：找路（Dijkstra；路的格子便宜、轉彎有代價、不穿過建築）
     const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
     const pass = (x, y) => { if (!inMap(x, y, 2)) return false; const o = occ[y * W + x]; if (o === 1 || o === 2 || o === 3 || o === 5) return false; const v = get(x, y); return v === T_G || v === T_TREE || v === T_BUSH; };
-    const findPath = (sx, sy, goal, maxCost = 400) => {
+    // 第 239 項：ortho＝拉馬路用（支線、環、接死路）→ 離現有的馬路 2 格內不斜走：接上舊路的地方轉成直角（T 字、十字路口），不會斜切出三角形；空地中間照樣可以斜走
+    const findPath = (sx, sy, goal, maxCost = 400, ortho = false) => {
+      let near = null;
+      if (ortho) { near = new Uint8Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (zone[y * W + x] === 0) for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const nx = x + a, ny = y + b; if (nx >= 0 && ny >= 0 && nx < W && ny < H) near[ny * W + nx] = 1; } }
       const N = W * H, cost = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), dir = new Int8Array(N).fill(-1);   // 要用 64 位元：32 位元存進去會被捨入，回頭比較時會誤以為有更短的路而跳過（找路失敗）
       const heap = [], push = (c, i) => { heap.push([c, i]); let k = heap.length - 1; while (k > 0) { const q = (k - 1) >> 1; if (heap[q][0] <= heap[k][0]) break; [heap[q], heap[k]] = [heap[k], heap[q]]; k = q; } };
       const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top; };
@@ -143,6 +146,7 @@ MG.organicTown = function (G, ) {
           const nx = x + D8[d][0], ny = y + D8[d][1]; if (!pass(nx, ny)) continue;
           if (d >= 4 && (!pass(x + D8[d][0], y) || !pass(x, y + D8[d][1]))) continue;   // 斜走不能切過擋路的角
           const j = ny * W + nx;
+          if (d >= 4 && near && (near[i] || near[j])) continue;   // 第 239 項：靠近馬路不斜走
           let nearB = 0; for (const [ax, ay] of D8) { const o = occ[(ny + ay) * W + nx + ax]; if (o === 1 || o === 2) nearB = 1; }
           const nc = c + (zone[j] === 0 ? .3 : 1) * (d >= 4 ? 1.414 : 1) + (dir[i] >= 0 && dir[i] !== d ? .9 : 0) + nearB * .6;
           if (nc < cost[j]) { cost[j] = nc; prev[j] = i; dir[j] = d; push(nc, j); }
@@ -150,7 +154,8 @@ MG.organicTown = function (G, ) {
       }
       return null;
     };
-    const paintPath = (path, w) => { for (const [x, y] of path) brush(x, y, w); };
+    // 第 239 項：路線上本來就是馬路的格子不再刷（刷子往右下刷 2×2，沿著舊路的邊走時會多刷出路外一格，留下凹槽）——只刷新開的那一段
+    const paintPath = (path, w) => { const old = path.map(([x, y]) => isRoad(x, y)); path.forEach(([x, y], k) => { if (!old[k]) brush(x, y, w); }); };
     const markNet = () => {                                   // 從主幹道開始，沿著路找出「接得上」的所有路
       net.fill(0); const q = [];
       for (let i = 0; i < W * H; i++) if (zone[i] === 0 && trunkSeed[i]) { net[i] = 1; q.push(i); }
@@ -164,7 +169,7 @@ MG.organicTown = function (G, ) {
       const mx = (R[0] + R[2]) >> 1, my = (R[1] + R[3]) >> 1;
       if (net[my * W + mx]) continue;                         // 正門前的路剛好已經接上了
       const inR = (x, y) => x >= R[0] && x <= R[2] && y >= R[1] && y <= R[3];
-      const path = findPath(mx, my, (x, y) => net[y * W + x] && !inR(x, y), 600);
+      const path = findPath(mx, my, (x, y) => net[y * W + x] && !inR(x, y), 600, true);
       if (path) { paintPath(path, 2); roadLines.push({ pts: path.map(([x, y]) => [(x + 1) * TILE, (y + 1) * TILE]), w: 2 }); }
     }
     markNet();
@@ -195,7 +200,7 @@ MG.organicTown = function (G, ) {
         if (dist[b] < 0 || dist[b] > 2.5 * e) { if (!best || e < best.e) best = { b, e }; }
       }
       if (!best) continue;
-      const path = findPath(ax, ay, (x, y) => y * W + x === best.b, 80);
+      const path = findPath(ax, ay, (x, y) => y * W + x === best.b, 80, true);
       if (path && path.length < best.e * 1.6) { paintPath(path, 2); roadLines.push({ pts: path.map(([x, y]) => [(x + 1) * TILE, (y + 1) * TILE]), w: 2 }); made++; }
     }
     // ④-b 第 201 項：建築旁邊的路走到底是「死路」，而且附近（14 格內）有別條路 → 拉一條路接過去（城市裡不會有斷在半路的馬路）
@@ -209,7 +214,7 @@ MG.organicTown = function (G, ) {
       if (ends.some(([x, y]) => hz ? isRoad(x + dir, y) : isRoad(x, y + dir))) continue;   // 末端外面已經是路（不是死路）
       const [sx, sy] = ends[0], dist = roadDist(sy * W + sx);
       const far = (x, y) => { const d = dist[y * W + x], e = Math.hypot(x - sx, y - sy); return e <= END_R && (d < 0 || d > Math.max(10, e * 1.8)); };
-      const path = findPath(sx, sy, (x, y) => isRoad(x, y) && far(x, y), 40);
+      const path = findPath(sx, sy, (x, y) => isRoad(x, y) && far(x, y), 40, true);
       if (!path) continue;
       const [ex, ey] = path[path.length - 1];
       if (path.length > Math.hypot(ex - sx, ey - sy) * 1.6 + 4) continue;
