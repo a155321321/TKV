@@ -321,6 +321,59 @@ MG.organicTown = function (G, ) {
       for (const [x, y] of medians) { set(x, y, T_G); setZ(x, y, 0); }
     }
     sidewalk();                                               // 支線、環接好之後，再補一次路旁的人行道（只補在草地上）
+    // ⑥-c 第 237 項：馬路邊的人行道修邊（斜的路接到直的路，轉角會留下不自然的碎角）
+    //   ① 路口轉角被削成 1～3 階的斜階梯（兩邊都是直的路邊）→ 補成直角的人行道轉角
+    //   ② 被馬路整個包住、不超過 9 格的小塊人行道（路中間的石板）→ 鋪成馬路
+    //   ③ 三面都是馬路、往路中間凸出去的人行道 → 鋪成馬路（修掉一格可能露出新的，重複到沒有為止）
+    //   要在放路燈之前做：路燈就不會站在路口的凸角上
+    {
+      const boxAt = new Set(containers.map(c => c.tx + ',' + c.ty));
+      const free = (x, y) => { if (!inMap(x, y, 1)) return false; const i = y * W + x, o = occ[i]; return get(x, y) === T_G && !furn[i] && o !== 1 && o !== 2 && o !== 3 && !doors.has(x + ',' + y) && !boxAt.has(x + ',' + y); };
+      const soft = (x, y) => free(x, y) && (zone[y * W + x] === 1 || zone[y * W + x] === 2);   // 可以鋪成馬路的：人行道、草地（泥土小路、公園外圈不動）
+      const notRoad = (x, y) => inMap(x, y, 1) && !isRoad(x, y);
+      const toRoad = (x, y) => { set(x, y, T_G); setZ(x, y, 0); };
+      for (let round = 0; round < 2; round++) {               // 修掉凸角後可能露出新的斜角（反過來也是）→ 整套做兩輪
+        // ① 路口的斜角補成直角：(cx, cy) 是轉角那一格，人行道在 (sx, sy) 那個方向
+        for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) for (let cy = 4; cy < H - 4; cy++) for (let cx = 4; cx < W - 4; cx++) {
+          if (!isRoad(cx, cy)) continue;
+          let ok = true;
+          for (let k = -1; k <= 7 && ok; k++) if (!isRoad(cx + sx * k, cy - sy) || !isRoad(cx - sx, cy + sy * k)) ok = false;   // 兩條路本身在轉角外面就接在一起（補了也不會切斷）
+          for (let k = 4; k <= 7 && ok; k++) if (!notRoad(cx + sx * k, cy) || !notRoad(cx, cy + sy * k)) ok = false;           // 兩邊的路邊是直的
+          if (!ok) continue;
+          const tri = [];
+          for (let j = 0; j <= 4 && ok; j++) for (let i = 0; i <= 4 && ok; i++) {
+            const x = cx + sx * i, y = cy + sy * j; if (!isRoad(x, y)) continue;
+            if (i + j > 3 || !free(x, y)) ok = false; else tri.push([x, y]);   // 只補小三角形；再往裡面還有路＝是一條斜路的路口，不動
+          }
+          if (ok) for (const [x, y] of tri) { set(x, y, T_G); setZ(x, y, 1); }
+        }
+        // ② 路中間的小塊石板
+        const seen = new Uint8Array(W * H);
+        for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
+          const i0 = y * W + x; if (seen[i0] || isRoad(x, y)) continue;
+          const comp = [], st = [i0]; seen[i0] = 1; let ok = true;
+          while (st.length) {
+            const i = st.pop(), px = i % W, py = i / W | 0; comp.push(i);
+            if (comp.length > 9 || !soft(px, py)) ok = false;
+            for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+              const nx = px + a, ny = py + b, j = ny * W + nx;
+              if (!inMap(nx, ny, 1)) { ok = false; continue; }
+              if (!isRoad(nx, ny) && !seen[j]) { seen[j] = 1; st.push(j); }
+            }
+          }
+          if (ok) for (const i of comp) toRoad(i % W, i / W | 0);
+        }
+        // ③ 三面都是馬路的凸角
+        for (let pass = 0, n = 1; pass < 6 && n; pass++) {
+          n = 0;
+          for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
+            if (isRoad(x, y) || !soft(x, y)) continue;
+            if ([[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => isRoad(x + a, y + b)).length >= 3) { toRoad(x, y); n++; }
+          }
+        }
+      }
+      sidewalk();                                             // 鋪成馬路的草地旁邊，補上人行道
+    }
     // 鎮暴警察：從超市、辦公室、公園裡隨機挑 2 個地方
     riotSpots.sort(() => Math.random() - .5).slice(0, 2).forEach(placeRiot);
     // ⑦ 路燈：沿著路，每盞至少隔 9 格；只放在緊鄰馬路的格子
