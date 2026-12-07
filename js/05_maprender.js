@@ -808,6 +808,11 @@ function drawParkingLot(g, M, lot) {
     for (let k = 0; k < 4; k++) P(cx - k - 1, cy + s * (6 - k) - (up ? 0 : 1), 2 * k + 2, 1, '#d4d4cc');
   };
   for (const ry of [lot.ly + 3, lot.ly + 6]) { arrow((lot.lx + 4) * TILE, ry * TILE + 8, true); arrow((lot.lx + 10) * TILE, ry * TILE + 8, false); }
+  // 第 238 項：車道的盡頭外面沒有路（不是出入口）→ 畫一道白色停止線；是出入口的那一頭，人行道已經換成柏油（地圖產生時設成停車場地面）
+  if (lot.exits) for (const ex of [lot.lx + 3, lot.lx + 9]) for (const [ey, py] of [[lot.ly + 9, (lot.ly + 9) * TILE - 3], [lot.ly, (lot.ly + 1) * TILE + 1]]) {
+    if (lot.exits.some(([x, y]) => x === ex && y === ey)) continue;
+    line(ex * TILE + 1, py, 2 * TILE - 2, 2);
+  }
   // 交通錐、購物車：放在車道上或空的停車格（裝飾，不擋路），跟著地面裝飾一起畫
   // 第 202 項：記下是哪個停車場的（地圖畫完後，被拒馬、車子等物件擋到的會在同一個停車場裡換位置，見 renderMapCanvas 最後）
   if (M.deco) for (let k = ri(2, 4); k > 0; k--) {
