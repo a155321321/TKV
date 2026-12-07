@@ -775,10 +775,25 @@ function roofDamage(g, b, W, RH, FH, rand) {
 // 有二樓的建築：下面一格是 1F、上面一格是 2F（中間一條樓板線），各自有一排窗戶
 const FACADE_LOOK = { house: ['#8a5a44', 'brick'], cabin: ['#6a4a2e', 'wood'], market: ['#9a9890', 'panel'], office: ['#7a7e86', 'panel'], shop: ['#a89a80', 'panel'], warehouse: ['#7e8488', 'metal'], police: ['#a8aab0', 'panel'] };
 function drawFacade(g, b, W, FH, rand) {
-  const [col, kind] = FACADE_LOOK[b.type] || FACADE_LOOK.house;
+  let [col, kind] = FACADE_LOOK[b.type] || FACADE_LOOK.house;
+  const hw = b.type === 'house' ? (houseWallMat(b, false), HOUSE_WALLS[b.wallK]) : null, dmg = hw ? b.dmg : 0;   // 第 227 項：民房的南面外牆跟著那棟的外牆種類（第 225 項）、損壞程度（第 226 項）
+  if (hw) { col = hw.base; kind = hw.k; }
   const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
   R(0, 0, W, FH, col);
-  if (kind === 'brick') {                              // 磚牆：一排 4 像素，上下排錯開
+  if (kind === 'plaster') {                            // 灰泥：斑點＋幾塊剝落露出裡面的紅磚
+    for (let i = 0; i < W * FH / 30; i++) R(rand() * W | 0, rand() * FH | 0, 1, 1, shade(col, -.12));
+    for (let k = W / 40 | 0; k >= 0; k--) if (rand() < .6) {
+      const px = rand() * (W - 10) | 0, py = 4 + rand() * (FH - 14) | 0, pw = 4 + rand() * 5 | 0;
+      R(px - 1, py - 1, pw + 2, 6, shade(col, .15)); R(px, py, pw, 4, '#8a5a44'); R(px, py + 2, pw, 1, '#5e3a2a');
+    }
+    R(0, FH - 6, W, 4, 'rgba(60,46,28,.2)');
+  } else if (kind === 'white') {                       // 白牆：往下流的雨痕＋下緣的污垢
+    for (let x = 1; x < W; x += 3 + rand() * 5 | 0) R(x, 3, 1, 3 + rand() * (FH * .6) | 0, 'rgba(70,66,56,.2)');
+    R(0, FH - 7, W, 5, 'rgba(70,66,56,.18)');
+  } else if (kind === 'siding') {                      // 橫木板：一條條橫的油漆木板，幾處掉漆
+    for (let y = 0; y < FH; y += 4) { R(0, y, W, 1, shade(col, .18)); R(0, y + 3, W, 1, shade(col, -.28)); }
+    for (let k = W / 24 | 0; k >= 0; k--) if (rand() < .6) R(rand() * (W - 6) | 0, (rand() * (FH / 4 - 1) | 0) * 4 + 1, 3 + rand() * 5 | 0, 2, '#7a6248');
+  } else if (kind === 'brick') {                              // 磚牆：一排 4 像素，上下排錯開
     for (let y = 0; y < FH; y += 4) {
       R(0, y + 3, W, 1, shade(col, -.3));
       for (let x = (y / 4) % 2 ? 4 : 0; x < W; x += 8) R(x, y, 1, 3, shade(col, -.25));
@@ -795,6 +810,7 @@ function drawFacade(g, b, W, FH, rand) {
     for (let i = 0; i < W * FH / 40; i++) R(rand() * W | 0, rand() * FH | 0, 1, 1, shade(col, (rand() - .5) * .2));
   }
   for (let i = 0; i < 3; i++) R(rand() * W | 0, rand() * FH * .5 | 0, 2, 4 + rand() * 8 | 0, 'rgba(0,0,0,.1)');   // 雨水污痕
+  if (dmg) for (let ty = 0; ty * TILE < FH; ty++) for (let tx = 0; tx < b.w; tx++) wallDamage(g, tx * TILE, ty * TILE, dmg, b.x, b.y + 50);   // 第 227 項：裂縫、藤蔓、燒焦、破洞釘木板
   const two = !!b.up, tall = two && FH >= 3 * TILE;     // tall：3 格高的外牆（下面 2 格一樓、上面 1 格二樓）
   const floorY = tall ? TILE : FH / 2;                  // 樓板線的位置
   if (two) { R(0, floorY - 1, W, 2, shade(col, -.35)); R(0, floorY + 1, W, 1, shade(col, .15)); }   // 樓板線
@@ -809,6 +825,7 @@ function drawFacade(g, b, W, FH, rand) {
     R(x0 + (pL ? 0 : 1), y + 4, x1 - x0 - (pL ? 0 : 1) - (pR ? 0 : 1), 3, '#7ab0c8');
     if (pL) R(x, y + 4, 1, 8, '#3a3e44'); else if (!pR) R(x + 7, y + 4, 1, 8, '#2a2c30');   // 中間的細窗櫺
     if (!pL) R(x0 + 2, y + 5, 3, 1, '#d8f0ff');                                         // 反光只在第一格
+    if (dmg) { const gx = x0 + (pL ? 0 : 1); winDamage(g, x, y, dmg, gx, y + 4, x1 - (pR ? 0 : 1) - gx, 8, b.x, b.y + 50 + y); }   // 第 227 項：窗戶破掉／釘木板
     R(x + (pL ? 0 : 1), y + 13, 16 - (pL ? 0 : 1) - (pR ? 0 : 1), 2, shade(col, .3)); R(x + (pL ? 0 : 1), y + 15, 16 - (pL ? 0 : 1) - (pR ? 0 : 1), 1, 'rgba(0,0,0,.35)');   // 窗台（連在一起）
   };
   const yS = b.y + b.h - 1;                            // 南面外牆那一排

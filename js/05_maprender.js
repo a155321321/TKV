@@ -206,13 +206,14 @@ function houseWallMat(b, edge) {
 }
 const tileHash = (a, b) => { let h = Math.imul(a, 73856093) ^ Math.imul(b, 19349663); h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; };
 // 外牆的損壞：裂縫、藤蔓、塗鴉（破舊以上）；燒焦、破洞釘木板（嚴重）
-function wallDamage(g, X, Y, dmg) {
+// ox, oy：只影響「隨機」（第 227 項：南面外牆畫在每棟自己的小圖上，加上房子的位置，每棟才不會壞在同樣的地方）
+function wallDamage(g, X, Y, dmg, ox = 0, oy = 0) {
   const R_ = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
-  const tx = X / TILE | 0, ty = Y / TILE | 0, hh = tileHash(tx, ty);
+  const tx = (X / TILE | 0) + ox, ty = (Y / TILE | 0) + oy, hh = tileHash(tx, ty);
   if (dmg === 2) {                                                // 燒焦：以 2×2 格為一塊算，相鄰幾格的黑色連成一大片
     const bx = tx >> 1, by = ty >> 1, bh = tileHash(bx + 999, by);
     if (bh % 10 < 4) {
-      const cx = (bx * 2 + 1) * TILE + (bh >> 4) % 9 - 4, cy = (by * 2 + 1) * TILE + (bh >> 8) % 9 - 4;
+      const cx = (bx * 2 + 1 - ox) * TILE + (bh >> 4) % 9 - 4, cy = (by * 2 + 1 - oy) * TILE + (bh >> 8) % 9 - 4;
       const gr = g.createRadialGradient(cx, cy, 2, cx, cy, 20);
       gr.addColorStop(0, 'rgba(14,10,8,.82)'); gr.addColorStop(.55, 'rgba(24,16,10,.45)'); gr.addColorStop(1, 'rgba(24,16,10,0)');
       g.fillStyle = gr; g.fillRect(X, Y, TILE, TILE);
@@ -241,10 +242,10 @@ function wallDamage(g, X, Y, dmg) {
   }
 }
 // 窗戶的損壞：破舊＝偶爾裂開；嚴重＝打破（黑洞＋碎玻璃）或釘上木板。gx,gy,gw,gh＝玻璃的範圍
-function winDamage(g, X, Y, dmg, gx, gy, gw, gh) {
+function winDamage(g, X, Y, dmg, gx, gy, gw, gh, ox = 0, oy = 0) {
   if (!dmg) return;
   const R_ = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
-  const r = tileHash(X / TILE | 0, (Y / TILE | 0) + 500) % 100;
+  const r = tileHash((X / TILE | 0) + ox, (Y / TILE | 0) + 500 + oy) % 100;
   if (dmg === 2 && r < 30) {                                      // 釘木板
     R_(gx, gy, gw, gh, '#1a1c1e');
     const hz = gw >= gh;
