@@ -691,7 +691,8 @@ function makeRoof(b) {
   let seed = (Math.imul(b.x + 1, 73856093) ^ Math.imul(b.y + 1, 19349663)) & 0x7fffffff;   // 同一棟每次畫出來都一樣
   const rand = () => (seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff) / 0x7fffffff;
   const fh = facadeH(b), RH = H - fh * TILE;              // 屋頂往上縮，讓出外牆的位置（太小的房子就不畫外牆）
-  (b.type === 'warehouse' ? metalRoof : b.type === 'market' || b.type === 'office' || b.type === 'shop' || b.type === 'police' ? flatRoof : gableRoof)(g, { ...b, h: b.h - fh }, W, RH, rand);
+  if (b.type === 'house') houseRoofK(b);                  // 第 229 項：民房的屋頂種類（平屋頂用 flatRoof 畫）
+  (b.type === 'warehouse' ? metalRoof : b.type === 'house' && b.roofK === 3 || b.type === 'market' || b.type === 'office' || b.type === 'shop' || b.type === 'police' ? flatRoof : gableRoof)(g, { ...b, h: b.h - fh }, W, RH, rand);
   if (fh) { g.save(); g.translate(0, RH); drawFacade(g, b, W, fh * TILE, rand); g.restore(); }
   roofDamage(g, b, W, RH, fh * TILE, rand);                     // 第 140 項：裂縫、破洞
   return cv;
@@ -724,7 +725,7 @@ function roofDamage(g, b, W, RH, FH, rand) {
   }
   // 第 148 項：外牆不再有破洞，只有屋頂會破；洞口有厚度（斷面）、碎瓦／鋼筋／木頭碎片、洞下面一小堆掉下來的碎片
   if (rand() >= .15 || b.w < 5 || b.h < 5) return;
-  const flat = b.type === 'market' || b.type === 'office' || b.type === 'shop' || b.type === 'warehouse' || b.type === 'police';
+  const flat = b.type === 'house' && b.roofK === 3 || b.type === 'market' || b.type === 'office' || b.type === 'shop' || b.type === 'warehouse' || b.type === 'police';
   const cx = (1.5 + rand() * (b.w - 3)) * TILE, cy = (1.6 + rand() * Math.max(.1, b.h - FH / TILE - 3.2)) * TILE;
   const rx = (1 + rand() * .5) * TILE, ry = rx * (.75 + rand() * .3);
   const N = 18, pts = []; for (let k = 0; k < N; k++) { const a = k / N * 6.283, j = .62 + rand() * .5; pts.push([cx + Math.cos(a) * rx * j, cy + Math.sin(a) * ry * j]); }   // 不規則的鋸齒狀邊緣
@@ -858,9 +859,47 @@ function drawFacade(g, b, W, FH, rand) {
   R(0, FH - 2, W, 2, shade(col, -.45));                                               // 牆腳
   g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 1; g.strokeRect(.5, .5, W - 1, FH - 1);
 }
+// 第 229 項：民房的屋頂種類（每棟隨機，存在 b.roofK）：瓦片 45%、瀝青瓦 25%、鐵皮浪板 15%、平屋頂 15%
+const ROOF_KINDS = ['tile', 'shingle', 'metal', 'flat'];
+function houseRoofK(b) {
+  if (b.roofK === undefined) { const r = Math.random(); b.roofK = r < .45 ? 0 : r < .7 ? 1 : r < .85 ? 2 : 3; }
+  return b.roofK;
+}
+function mixHex(a, c, t) {                  // 兩個顏色混合（t＝c 佔的比例），回傳 #rrggbb
+  const p = parseInt(a.slice(1), 16), q = parseInt(c.slice(1), 16), m = s => Math.round((p >> s & 255) * (1 - t) + (q >> s & 255) * t);
+  return '#' + [16, 8, 0].map(s => m(s).toString(16).padStart(2, '0')).join('');
+}
 function gableRoof(g, b, W, H, rand) {
   const horiz = W >= H, L = horiz ? W : H, D = horiz ? H : W, mid = Math.round(D / 2);   // 屋脊沿著長邊
   const R = (u, v, w, h, c) => { g.fillStyle = c; horiz ? g.fillRect(u, v, w, h) : g.fillRect(v, u, h, w); };   // u：沿屋脊、v：垂直屋脊
+  const style = b.type === 'house' ? ROOF_KINDS[b.roofK] : 'tile';   // 第 229 項：民房的屋頂有瓦片、瀝青瓦、鐵皮三種斜屋頂
+  const slope = v => { const lit = v < mid, t = lit ? v / mid : (v - mid) / (D - mid); return lit ? .04 + t * .14 : -.18 - (1 - t) * .12; };
+  if (style === 'shingle') {                                        // 瀝青瓦：顏色偏暗（屋頂色混深灰）、一片片寬寬平平的；磨白的、掉了露出木板的
+    const col = mixHex(b.col, '#3a3a3e', .55);
+    for (let v = 0; v < D; v += 4) {
+      const row = v / 4 | 0, base = slope(v);
+      for (let u = -(row % 2) * 4; u < L; u += 8) {
+        const r = rand();
+        const c = r < .02 ? '#5a3e24' : r > .95 ? shade(col, base + .16) : shade(col, base + (r - .5) * .05);
+        R(Math.max(0, u), v, 8 - (u < 0 ? -u : 0), 4, c);
+        if (u > 0) R(u, v, 1, 4, 'rgba(0,0,0,.2)');
+      }
+      R(0, v < mid ? v : v + 3, L, 1, 'rgba(0,0,0,.28)');
+    }
+  } else if (style === 'metal') {                                   // 鐵皮浪板：從屋脊往屋簷的直紋、幾片生鏽、鏽水往下流
+    const col = ['#7a8288', '#6a7c70', '#8a6a5e'][rand() * 3 | 0];  // 鍍鋅灰、褪色綠、褪色紅
+    for (let v = 0; v < D; v++) R(0, v, L, 1, shade(col, slope(v)));
+    for (let u = 0; u < L; u += 3) { R(u, 0, 1, D, 'rgba(255,255,255,.12)'); R(u + 1, 0, 1, D, 'rgba(0,0,0,.18)'); }
+    for (let u = 0; u < L; u += 24) {
+      R(u, 0, 1, D, 'rgba(0,0,0,.32)');                              // 浪板的接縫
+      if (rand() < .35) R(u + 1, 0, 23, D, 'rgba(120,58,22,.4)');   // 整片生鏽
+    }
+    for (let i = 0; i < L / 6; i++) {                               // 鏽水痕：從屋脊往屋簷流（上淡下濃）
+      const u = (rand() * L / 3 | 0) * 3 + 1, up = rand() < .5, len = 4 + rand() * (D / 2 - 4) | 0;
+      for (let k = 0; k < len; k++) R(u, up ? mid - 3 - k : mid + 3 + k, 1, 1, `rgba(140,66,24,${(.1 + k / len * .45).toFixed(2)})`);
+    }
+    for (let i = 0; i < L * D / 300; i++) R(rand() * L | 0, rand() * D | 0, 2 + rand() * 4 | 0, 1 + rand() * 2 | 0, 'rgba(120,56,22,.45)');   // 鏽斑
+  } else
   // 斜面＋瓦片：每排高 3 像素、每片寬 5 像素，上下排交錯；顏色有一點深淺變化
   for (let v = 0; v < D; v += 3) {
     const lit = v < mid, row = v / 3 | 0;
@@ -886,7 +925,7 @@ function gableRoof(g, b, W, H, rand) {
   R(0, 0, L, 1, shade(b.col, .25));                                 // 亮面那側的屋簷反光
   g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 1; g.strokeRect(.5, .5, W - 1, H - 1);
   // 煙囪（民房才有）：放在亮面斜坡上，右下角有影子
-  if (b.type === 'house' && rand() < .8) {
+  if (b.type === 'house' && style !== 'metal' && rand() < .8) {
     const u = Math.round(L * (.2 + rand() * .55)), v = Math.max(3, Math.round(mid * .35));
     const [cx, cy] = horiz ? [u, v] : [v, u];
     g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(cx + 2, cy + 2, 6, 7);
@@ -966,7 +1005,26 @@ function flatRoof(g, b, W, H, rand) {
   const ventFree = (x0, x1, y0, y1) => {                            // 隨機找一個不擋招牌的位置放通風口
     for (let k = 0; k < 8; k++) { const x = x0 + rand() * (x1 - x0) | 0, y = y0 + rand() * (y1 - y0) | 0; if (!onSign(x, y, 7, 7)) { vent(x, y); return; } }
   };
-  if (b.type === 'market') {
+  if (b.type === 'house') {                                         // 第 229 項：民房的平屋頂（頂樓）：水塔、曬衣架、一個通風口
+    const tx = W - 14 - (rand() * Math.max(1, W * .3) | 0), ty = 12 + (rand() * Math.max(1, H - 30) | 0);   // 水塔：架子＋圓桶
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.arc(tx + 3, ty + 3, 8, 0, 7); g.fill();
+    g.fillStyle = '#4a4e52'; g.fillRect(tx - 8, ty - 8, 2, 16); g.fillRect(tx + 6, ty - 8, 2, 16);
+    const tankC = rand() < .5 ? '#c8ccd0' : '#4a72a8';                // 不鏽鋼（銀色）／塑膠（藍色）
+    g.fillStyle = shade(tankC, -.25); g.beginPath(); g.arc(tx, ty, 7, 0, 7); g.fill();
+    g.fillStyle = tankC; g.beginPath(); g.arc(tx, ty, 6, 0, 7); g.fill();
+    g.fillStyle = shade(tankC, -.35); g.beginPath(); g.arc(tx, ty, 2, 0, 7); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(tx - 4, ty - 4, 3, 1);
+    if (W >= 64 && rand() < .8) {                                    // 曬衣架：兩根柱子＋三條線，有的還掛著衣服
+      const x0 = 10, x1 = Math.min(x0 + 34, tx - 14), y0 = H - 20;
+      if (x1 - x0 > 16) {
+        g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(x0 + 1, y0 + 2, 2, 10); g.fillRect(x1 + 1, y0 + 2, 2, 10);
+        g.fillStyle = '#6a6e72'; g.fillRect(x0 - 1, y0, 2, 10); g.fillRect(x1 - 1, y0, 2, 10);
+        g.fillStyle = '#9a9ea2'; for (const k of [1, 5, 9]) g.fillRect(x0, y0 + k, x1 - x0, 1);
+        for (let x = x0 + 3; x < x1 - 4; x += 5 + (rand() * 4 | 0)) if (rand() < .5) { g.fillStyle = ['#c84a3a', '#e8e4d8', '#4a6ab0', '#d8b040'][rand() * 4 | 0]; g.fillRect(x, y0 + (rand() < .5 ? 1 : 5), 3, 3); }
+      }
+    }
+    vent(8 + (rand() * (W * .3) | 0), 8);
+  } else if (b.type === 'market') {
     // 天窗：中間幾塊大的藍色玻璃（有框、有反光，其中一塊破了）；擋到招牌的那塊不放
     const sy = H * .4 | 0, n = Math.max(2, Math.floor((W - 40) / 70)), gap = (W - 40) / n;
     for (let i = 0; i < n; i++) {
