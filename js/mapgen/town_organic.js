@@ -155,7 +155,15 @@ MG.organicTown = function (G, ) {
       return null;
     };
     // 第 239 項：路線上本來就是馬路的格子不再刷（刷子往右下刷 2×2，沿著舊路的邊走時會多刷出路外一格，留下凹槽）——只刷新開的那一段
-    const paintPath = (path, w) => { const old = path.map(([x, y]) => isRoad(x, y)); path.forEach(([x, y], k) => { if (!old[k]) brush(x, y, w); }); };
+    // 第 246 項：斜著走的那一步，旁邊兩格也刷（斜路原本只有約 1.4 格寬，看起來比直路細）→ 斜路和直路一樣寬
+    const paintPath = (path, w) => {
+      const old = path.map(([x, y]) => isRoad(x, y));
+      path.forEach(([x, y], k) => {
+        if (old[k]) return;
+        brush(x, y, w);
+        if (k) { const [px, py] = path[k - 1]; if (px !== x && py !== y) { brush(x, py, w); brush(px, y, w); } }
+      });
+    };
     const markNet = () => {                                   // 從主幹道開始，沿著路找出「接得上」的所有路
       net.fill(0); const q = [];
       for (let i = 0; i < W * H; i++) if (zone[i] === 0 && trunkSeed[i]) { net[i] = 1; q.push(i); }
