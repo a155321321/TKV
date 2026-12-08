@@ -455,7 +455,24 @@ MG.organicTown = function (G, ) {
         const cells = []; for (let a = 0; a < L; a++) cells.push([x + ax * a + nx * s, y + ay * a + ny * s]);
         if (cells.every(([X, Y]) => soft(X, Y))) for (const [X, Y] of cells) toRoad(X, Y);
       }
-      sidewalk();                                             // 鋪成馬路的草地旁邊，補上人行道
+      // ⑤ 第 245 項：兩段一樣寬（2～3 格）的直路接在一起時上下錯開 1 格（例如建築門前的路接到支線）→ 接縫只剩中間連著，看起來像突然變窄
+      //   → 把接縫上、下各卡住的那 1 格人行道鋪成馬路（接縫那裡變寬一點，不會再看起來縮窄）；那一格有建築、門口、箱子等就不動
+      for (const [ax, ay, nx, ny] of [[1, 0, 0, 1], [0, 1, 1, 0]]) for (let y = 4; y < H - 4; y++) for (let x = 4; x < W - 4; x++) {
+        const at = (a, p) => [x + ax * a + nx * p, y + ay * a + ny * p];   // a：沿著路往前幾格；p：往路的側邊幾格
+        const r = (a, p) => isRoad(...at(a, p));
+        const band = (a, p0, L) => { if (r(a, p0 - 1) || r(a, p0 + L)) return false; for (let p = p0; p < p0 + L; p++) if (!r(a, p)) return false; return true; };   // 這一排剛好是 p0 開始、L 格寬的路
+        if (!r(0, 0) || r(0, -1)) continue;
+        let L = 0; while (L < 4 && r(0, L)) L++;
+        if (L < 2 || L > 3) continue;
+        for (const sh of [1, -1]) {
+          let ok = true;
+          for (let k = 0; k <= 3 && ok; k++) if (!band(-k, 0, L) || !band(1 + k, sh, L)) ok = false;   // 錯開前後都至少直直的 4 格、寬度一樣
+          if (!ok) continue;
+          const fix = sh > 0 ? [at(1, 0), at(0, L)] : [at(1, L - 1), at(0, -1)];
+          if (fix.every(([X, Y]) => soft(X, Y))) for (const [X, Y] of fix) toRoad(X, Y);
+        }
+      }
+      sidewalk();                                            // 鋪成馬路的草地旁邊，補上人行道
     }
     // 鎮暴警察：從超市、辦公室、公園裡隨機挑 2 個地方
     riotSpots.sort(() => Math.random() - .5).slice(0, 2).forEach(placeRiot);
