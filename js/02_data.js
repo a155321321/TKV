@@ -309,9 +309,10 @@ const TASKS = [
   { id: 'first_hunt', name: '初次獵殺', desc: '消滅 10 隻怪物（任何地圖，可以分好幾場累積），然後活著撤離一次。', type: 'killExtract', n: 10, reward: { money: 300 }, unlock: ['range'] },
   // 第 216 項：零件需求提前到清除威脅前面（3D 列印機早一點開放）；「物資收集」拿掉
   // type: 'wip'（第 218 項）：任務內容還在製作中，先佔好位置——找浣熊可以直接跳過（照樣開放 unlock 寫的東西）。功能做好後改成真正的 type
+  // 第 246 項：零件需求移到修復路燈前面（第 3 個任務）
+  { id: 'parts', name: '零件需求', desc: '要修理發電機。交付機械零件和電池。', type: 'deliver', items: [['parts', 3], ['battery', 2]], reward: { money: 600 }, unlock: ['printer'] },
   // repairExtract（第 219 項）：用扳手修好 n 盞故障路燈（可以分好幾場累積），達成後再成功撤離一次；完成後小鎮的路燈變亮（見 06_raid.js 的 setupTownLamps）
   { id: 'fix_lamps', name: '修復路燈', desc: '背包裡帶著扳手到廢棄小鎮，在冒電光的故障路燈旁邊按住 E 修理。修好 5 盞，然後活著撤離。', type: 'repairExtract', n: 5, note: '小鎮的路燈變亮', reward: {} },
-  { id: 'parts', name: '零件需求', desc: '要修理發電機。交付機械零件和電池。', type: 'deliver', items: [['parts', 3], ['battery', 2]], reward: { money: 600 }, unlock: ['printer'] },
   { id: 'clear_dogs', name: '清除威脅', desc: '野外的跳跳凝膠越來越多。消滅 4 隻跳跳凝膠（任何地圖）。', type: 'kill', target: 'dog', n: 4, reward: { money: 500 }, unlock: ['lab'] },
   // visitExtract（第 221 項）：走進 places 列的每個地方（可以分好幾場，進度會留著），全部去過再成功撤離一次
   //   prog 用「位元」記哪幾個去過了（第 1 個＝1、第 2 個＝2、第 3 個＝4）；任務進行中，槍械室的槍械櫃一定有一把好槍（見 06_raid.js 的 setupPolice）
