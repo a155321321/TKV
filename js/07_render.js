@@ -1701,9 +1701,20 @@ function drawFx() {
     ctx.strokeStyle = grad(1); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(b.x, b.y); ctx.stroke();      // 火光本體
     ctx.restore();
   }
-  for (const q of R.particles) {   // life0：會慢慢變淡的粒子（灰塵，第 252 項）
-    if (q.life0) ctx.globalAlpha = Math.max(0, q.life / q.life0) * .85;
-    ctx.fillStyle = q.col; ctx.fillRect(Math.round(q.x), Math.round(q.y), q.s, q.s);
+  for (const q of R.particles) {   // life0：會慢慢變淡的粒子；glow：碎片特效（第 252、253 項）
+    const t = q.life0 ? Math.max(0, q.life / q.life0) : 1;   // 1＝剛出生 → 0＝快消失
+    if (q.life0) ctx.globalAlpha = q.glow ? .5 + .5 * t : t * .85;   // 碎片特效消失前還保有 50% 的亮度
+    const px = Math.round(q.x), py = Math.round(q.y);
+    if (q.glow) {   // 每塊碎片周圍一圈很小的黃色光暈（半徑大約 4 格），跟著碎片一起慢慢變暗
+      const gx = px + q.s / 2, gy = py + q.s / 2, gr = q.s + 3, a0 = ctx.globalAlpha;
+      const gg = ctx.createRadialGradient(gx, gy, 0, gx, gy, gr);
+      gg.addColorStop(0, 'rgba(255,200,110,' + (.07 + .21 * t) + ')'); gg.addColorStop(1, 'rgba(255,170,70,0)');
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = gg; ctx.fillRect(gx - gr, gy - gr, gr * 2, gr * 2);
+      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = a0;
+    }
+    ctx.fillStyle = q.col; ctx.fillRect(px, py, q.s, q.s);
+    if (q.glow && t > 0) { ctx.globalAlpha *= .7 * t; ctx.fillStyle = '#ffd98a'; ctx.fillRect(px, py, q.s, q.s); }   // 剛飛出來時偏黃、比較亮（像火光），慢慢變回灰色
     if (q.life0) ctx.globalAlpha = 1;
   }
   ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center';
