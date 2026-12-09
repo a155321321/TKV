@@ -604,7 +604,7 @@ function updateLunge(e, dt) {
     if (e.atkT <= 0) { e.atkPh = null; e.cd = 0; }           // 硬直結束，可以再攻擊
   }
 }
-// 鎮暴浣熊（第 250 項：腐蝕黏液改成霰彈槍）：看到玩家就慢慢靠近；進到射程後停下來舉槍瞄準 wind 秒（身體閃白預警）
+// 鎮暴浣熊（第 250 項：腐蝕黏液改成霰彈槍）：看到玩家就慢慢靠近；進到射程後停下來舉槍瞄準 wind 秒（第 256 項起不再閃白）
 // → 開一槍霰彈 → 等 rest 秒。瞄準時轉向比較慢（每秒最多轉 2 弧度），玩家可以往旁邊翻滾躲開
 function updateRiot(e, dt, see, d) {
   const p = player, B = e.T.blast;

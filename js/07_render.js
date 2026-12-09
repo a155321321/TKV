@@ -68,16 +68,12 @@ const RACC = {
 };
 const monTop = e => Math.round(e.y) + 6 - RACC[e.type].tall;   // 敵人頭頂的 y（血條畫在這上面）
 function drawMonster(e) {
-  const G = RACC[e.type], a = anim(e, e.type === 'dog' ? 9 : 11), t = performance.now() / 1000;
+  const G = RACC[e.type], a = anim(e, e.type === 'dog' ? 9 : 11);
   const x = Math.round(e.x), y = Math.round(e.y), lift = e.atkPh === 'lunge' ? 3 : 0;   // 軍刀浣熊撲過去時整隻跳起來
-  // 攻擊前的預警：小混混浣熊開槍前、軍刀浣熊撲過去前，整隻一閃一閃發白（越接近出手越亮）
-  //   鎮暴浣熊開槍前停下來瞄準時也一樣（第 250 項）
-  const wind = e.T.wind || (e.T.blast && e.T.blast.wind);
-  const warn = e.windT > 0 && wind ? 1 - e.windT / wind : e.atkPh === 'wind' ? 1 - e.atkT / .4 : 0;
+  // 第 256 項：拿掉攻擊前的一閃一閃發白（預警只靠動作：停下來瞄準、舉刀）
   const wa = saberAngle(e);                                   // 軍刀揮砍時刀的角度（其他時候＝瞄準方向）
   if (G.scale) { ctx.save(); ctx.translate(x, y + 9); ctx.scale(G.scale, G.scale); ctx.translate(-x, -(y + 9)); }
   drawRaccoon(x, y, lift, e.aim, G, a, e.flash > 0 ? 1 : 0, wa);
-  if (warn > 0 && (t * 12 | 0) % 2) { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * warn * .6; drawRaccoon(x, y, lift, e.aim, G, a, 2, wa); ctx.globalAlpha = ga; }
   if (G.scale) ctx.restore();
   drawSlash(e, x, y - lift);
 }
