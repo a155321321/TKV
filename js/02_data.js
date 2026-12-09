@@ -200,15 +200,16 @@ for (const k in ADS) WEAPONS[k].ads = ADS[k];
 //   react 看到你多久後開火、burst 一次連開幾發、melee 近戰傷害；body 身體顏色
 const ENEMY = {
   raider: { name: '手槍浣熊',   hp: 60,  speed: 40, r: 6, body: '#9a5ad0', view: 170, weapon: 'pistol', keep: 90,  acc: 0.13, react: 0.55, burst: 2, dmgMul: 0.5 },
-  // 小吐彈凝膠（低階）：要靠近到 atk 像素內才會攻擊；每次吐之前有 wind 秒的前搖（身體鼓起來發亮）；
-  // 一次吐 1 發、間隔 gap 秒、黏液彈比較慢（spit）；比較快放棄追（giveUp 秒）、只被 hear 像素內的槍聲吸引
+  // 小混混浣熊（低階）：要靠近到 atk 像素內才會攻擊；每次開槍前有 wind 秒的前搖（站著瞄準、身體閃白）；
+  // 一次開 1 發、間隔 gap 秒、子彈比較慢（spit，看得到也閃得掉）；比較快放棄追（giveUp 秒）、只被 hear 像素內的槍聲吸引
   spitlow: { name: '小混混浣熊', hp: 40, speed: 34, r: 5, body: '#d89ae8', view: 170, weapon: 'pistol', keep: 80, acc: 0.15, react: 0.2, burst: 1, dmgMul: 0.5,
              atk: 110, wind: 1.0, gap: [1.6, 2.6], spit: 120, giveUp: 2, hear: 150 },
   dog:    { name: '軍刀浣熊',   hp: 35,  speed: 88, r: 5, body: '#b8e04a', view: 150, melee: 9 },
-  heavy:  { name: '重裝浣熊',   hp: 160, speed: 32, r: 8, body: '#4a8ad0', view: 200, weapon: 'rifle', keep: 110, acc: 0.09, react: 0.4, burst: 1, dmgMul: 0.45 },
-  // 晶盾獸：正面的晶體盾只擋正面（armor 護甲要先打光才扣血）；靠近後噴腐蝕黏液（flame）
+  heavy:  { name: '重裝浣熊',   hp: 160, speed: 32, r: 8, body: '#4a8ad0', view: 200, weapon: 'shotgun', keep: 110, acc: 0.09, react: 0.4, burst: 1, dmgMul: 0.45 },
+  // 鎮暴浣熊：防暴盾只擋正面（armor 護甲要先打光才扣血）；第 250 項：靠近後用霰彈槍（blast）
+  //   blast：range 射程、pellets 幾顆、spread 左右散開的角度、dmg 每顆傷害、wind 開槍前停下來瞄準幾秒（閃白預警）、rest 開完一槍後等幾秒
   riot:   { name: '鎮暴浣熊',   hp: 100, armor: 120, speed: 32, r: 7, body: '#3aa86a', view: 170, react: 0.4,
-            flame: { range: 70, half: 20 * Math.PI / 180, dps: 12, spray: 1.5, rest: 1.2 } },
+            blast: { range: 70, pellets: 5, spread: .3, dmg: 5, wind: .4, rest: 2.7 } },
 };
 // 擊殺獎勵（第 3 步從 killEnemy 搬過來，數字沒改）
 //   xp：經驗值
@@ -232,7 +233,8 @@ const ENEMY_REWARDS = {
 };
 // 盾牌擋得到的範圍：鎮暴警察面向的前方 120 度（左右各 60 度）
 const SHIELD_HALF = 60 * Math.PI / 180;
-// 腐蝕（晶盾獸的黏液；程式裡沿用 burn 這個名字）：每秒扣 4 點、持續 4 秒；再被噴到就重新計時（不疊加）
+// 腐蝕（原本晶盾獸的黏液；程式裡沿用 burn 這個名字）：每秒扣 4 點、持續 4 秒；再被噴到就重新計時（不疊加）
+// 第 250 項：鎮暴浣熊改用霰彈槍後，目前沒有敵人會造成腐蝕；程式先留著，以後做毒、火焰類的敵人可以直接用
 const BURN_DPS = 4, BURN_TIME = 4;
 
 // 容器的掉落表：[物品, 權重, 數量範圍]

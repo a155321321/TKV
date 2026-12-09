@@ -22,27 +22,39 @@ function spatial(src, maxD = 220) {
   if (out) { out.pan.value = clamp(dx / 120, -1, 1); g.connect(out).connect(AC.destination); } else g.connect(AC.destination);
   return g;   // 把聲音接到這個節點
 }
-// 跳跳凝膠發現玩家：「啵啵」兩聲彈跳聲，音高快速往上滑（有左右方向）
-function sfxBark(e) {
+// 軍刀浣熊發現玩家（第 250 項）：拔刀的「鏘」——一小段金屬摩擦聲＋兩個清脆的高音（有左右方向）
+function sfxDrawSaber(e) {
   if (!AC) return;
   const out = spatial(e, 300), t0 = AC.currentTime;
-  for (const st of [0, .14]) {
-    const o = AC.createOscillator(), g = AC.createGain();
-    o.type = 'sine';
-    o.frequency.setValueAtTime(180, t0 + st); o.frequency.exponentialRampToValueAtTime(620, t0 + st + .09);
-    g.gain.setValueAtTime(.0001, t0 + st); g.gain.exponentialRampToValueAtTime(.4, t0 + st + .01); g.gain.exponentialRampToValueAtTime(.001, t0 + st + .11);
-    o.connect(g).connect(out); o.start(t0 + st); o.stop(t0 + st + .12);
+  const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = 3000;
+  g.gain.setValueAtTime(.3, t0); g.gain.exponentialRampToValueAtTime(.001, t0 + .15);
+  s.connect(f).connect(g).connect(out); s.start(t0);
+  for (const fr of [2200, 3310]) {
+    const o = AC.createOscillator(), g2 = AC.createGain();
+    o.type = 'triangle'; o.frequency.value = fr;
+    g2.gain.setValueAtTime(.0001, t0 + .03); g2.gain.exponentialRampToValueAtTime(.1, t0 + .04); g2.gain.exponentialRampToValueAtTime(.001, t0 + .45);
+    o.connect(g2).connect(out); o.start(t0 + .03); o.stop(t0 + .46);
   }
 }
-// 跳跳凝膠靠近：「咕嚕」的冒泡聲，越近越大聲
-function sfxGrowl(e) {
+// 軍刀浣熊跑過來：「噠」的腳步聲，越近越大聲、越急促
+function sfxSteps(e) {
   if (!AC) return;
-  const out = spatial(e, 170), t0 = AC.currentTime, dur = .22;
-  const o = AC.createOscillator(), lfo = AC.createOscillator(), lg = AC.createGain(), g = AC.createGain();
-  o.type = 'sine'; o.frequency.value = rr(140, 190);
-  lfo.frequency.value = 22; lg.gain.value = 60; lfo.connect(lg).connect(o.frequency);   // 音高快速上下抖 → 聽起來像冒泡
-  g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(.3, t0 + .03); g.gain.exponentialRampToValueAtTime(.001, t0 + dur);
-  o.connect(g).connect(out); o.start(); lfo.start(); o.stop(t0 + dur); lfo.stop(t0 + dur);
+  const out = spatial(e, 170), t0 = AC.currentTime;
+  const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = noiseBuf; s.playbackRate.value = .7; f.type = 'lowpass'; f.frequency.value = 600;
+  g.gain.setValueAtTime(.6, t0); g.gain.exponentialRampToValueAtTime(.001, t0 + .07);
+  s.connect(f).connect(g).connect(out); s.start(t0);
+}
+// 軍刀揮下去：「咻」的破風聲（音高從低滑到高）
+function sfxSwish(e) {
+  if (!AC) return;
+  const out = spatial(e, 220), t0 = AC.currentTime;
+  const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = noiseBuf; s.playbackRate.value = .9; f.type = 'bandpass'; f.Q.value = 2;
+  f.frequency.setValueAtTime(900, t0); f.frequency.exponentialRampToValueAtTime(4000, t0 + .12);
+  g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(.5, t0 + .03); g.gain.exponentialRampToValueAtTime(.001, t0 + .14);
+  s.connect(f).connect(g).connect(out); s.start(t0);
 }
 function beep(freq, dur, vol = .08, type = 'square') {
   if (!AC) return;

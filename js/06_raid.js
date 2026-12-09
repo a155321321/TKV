@@ -82,7 +82,7 @@ function makeEnemy(type, x, y) {
   const T = ENEMY[type];
   return { type, T, x, y, r: T.r, hp: T.hp, state: 'patrol', tx: x, ty: y, stuck: 0, cd: rr(.5, 1.5), burst: 0,
            seeT: 0, lostT: 0, lastX: x, lastY: y, flash: 0, aim: rr(0, 6.28), idleT: rr(0, 2), strafe: 1, alive: true,
-           armor: T.armor || 0, home: { x, y }, fireT: 0,       // armor 護甲（鎮暴警察）、home 守衛的位置、fireT 還要噴火幾秒
+           armor: T.armor || 0, home: { x, y },                 // armor 護甲（鎮暴浣熊）、home 守衛的位置
            fl: null, follow: null };                             // fl：在哪一層（null＝地面）；follow：正要走樓梯追玩家
 }
 
@@ -526,7 +526,7 @@ function updateEnemy(e, dt) {
   if (see) {
     if (e.state !== 'chase') { e.state = 'chase'; e.seeT = 0; }
     e.lastX = p.x; e.lastY = p.y; e.seeT += dt; e.lostT = 0;
-    if (!(e.fireT > 0)) e.aim = Math.atan2(p.y - e.y, p.x - e.x);   // 鎮暴警察噴火時轉得比較慢（在 updateRiot 裡轉）
+    if (!(T.blast && e.windT > 0)) e.aim = Math.atan2(p.y - e.y, p.x - e.x);   // 鎮暴浣熊瞄準時轉得比較慢（在 updateRiot 裡轉）
   } else e.seeT = 0;
 
   if (e.state === 'patrol') {
@@ -535,11 +535,11 @@ function updateEnemy(e, dt) {
     e.aim = Math.atan2(e.ty - e.y, e.tx - e.x);
     return;
   }
-  if (T.melee) {                       // 近戰型：直接衝過來咬
-    // 音效：剛開始追的時候吠一聲；追到 150 像素內，每隔一下低吼一次（越近越急促）
-    if (!e.barked) { e.barked = true; sfxBark(e); e.growlT = .5; }
+  if (T.melee) {                       // 近戰型（軍刀浣熊）：直接衝過來砍
+    // 音效：剛開始追的時候拔刀「鏘」一聲；追到 150 像素內，聽得到牠跑過來的腳步聲（越近越急促）
+    if (!e.barked) { e.barked = true; sfxDrawSaber(e); e.growlT = .5; }
     e.growlT -= dt;
-    if (d < 150 && e.growlT <= 0) { sfxGrowl(e); e.growlT = .3 + .5 * d / 150; }
+    if (d < 150 && e.growlT <= 0) { sfxSteps(e); e.growlT = .3 + .5 * d / 150; }
     if (e.atkPh) { updateLunge(e, dt); return; }         // 攻擊中（前搖 → 撲 → 硬直）：不追、不轉向
     stepToward(e, see ? p.x : e.lastX, see ? p.y : e.lastY, T.speed, dt);
     // 靠近到 20 像素內 → 開始前搖；撲的方向現在就決定好（前搖中不會跟著主角轉）
@@ -550,7 +550,7 @@ function updateEnemy(e, dt) {
     if (!see) { e.lostT += dt; if (e.lostT > 4 || e.stuck > 1.2) { e.state = 'patrol'; e.stuck = 0; e.barked = false; pickPatrol(e); } }   // 放棄追了，下次發現會再吠
     return;
   }
-  if (T.flame) { updateRiot(e, dt, see, d); return; }   // 鎮暴警察：靠近噴火
+  if (T.blast) { updateRiot(e, dt, see, d); return; }   // 鎮暴浣熊：靠近開霰彈槍
   if (see) {                           // 射擊型：保持距離、左右移動、開火
     const a = e.aim; let vx, vy;
     if (d > T.keep) { vx = Math.cos(a); vy = Math.sin(a); }
@@ -570,16 +570,16 @@ function updateEnemy(e, dt) {
     if (e.lostT > (T.giveUp || 5) || e.stuck > 1.2) { e.state = 'patrol'; e.stuck = 0; pickPatrol(e); }
   }
 }
-// 跳跳凝膠的撲咬：前搖 0.4 秒（壓扁發亮）→ 往前撲 0.12 秒（衝 14 像素）→ 撲到的瞬間主角還在前方 18 像素內才受傷 → 硬直 0.5 秒
+// 軍刀浣熊的揮砍（第 250 項）：前搖 0.4 秒（舉刀、身體閃白）→ 往前衝 0.12 秒（衝 14 像素、刀往下劈）→ 劈到的瞬間主角還在前方 18 像素內才受傷 → 硬直 0.5 秒
 function updateLunge(e, dt) {
   const p = player;
   e.atkT -= dt;
   if (e.atkPh === 'wind') {
-    if (e.atkT <= 0) { e.atkPh = 'lunge'; e.atkT = .12; e.lungeHit = false; }
+    if (e.atkT <= 0) { e.atkPh = 'lunge'; e.atkT = .12; e.lungeHit = false; sfxSwish(e); }   // 揮刀的「咻」
   } else if (e.atkPh === 'lunge') {
     const s = 14 / .12 * dt; moveEnt(e, Math.cos(e.atkDir) * s, Math.sin(e.atkDir) * s);
     if (e.atkT <= 0) {
-      // 撲到的那一刻：主角在牠前方（左右 60 度內）、18 像素內、同一層 → 咬到
+      // 劈下去的那一刻：主角在牠前方（左右 60 度內）、18 像素內、同一層 → 砍到
       const d = dist(e, p);
       let da = Math.atan2(p.y - e.y, p.x - e.x) - e.atkDir; da = Math.atan2(Math.sin(da), Math.cos(da));
       if (d < e.r + p.r + 7 && Math.abs(da) < Math.PI / 3 && nearFloor(e, p) && !p.intro) {
@@ -591,65 +591,55 @@ function updateLunge(e, dt) {
     if (e.atkT <= 0) { e.atkPh = null; e.cd = 0; }           // 硬直結束，可以再攻擊
   }
 }
-// 鎮暴警察：看到玩家就慢慢靠近，進到射程後噴火 1.5 秒 → 停 1.2 秒（停的時候是反擊的空檔）
-// 噴火時轉向比較慢（每秒最多轉 2 弧度），玩家可以往旁邊翻滾躲開
+// 鎮暴浣熊（第 250 項：腐蝕黏液改成霰彈槍）：看到玩家就慢慢靠近；進到射程後停下來舉槍瞄準 wind 秒（身體閃白預警）
+// → 開一槍霰彈 → 等 rest 秒。瞄準時轉向比較慢（每秒最多轉 2 弧度），玩家可以往旁邊翻滾躲開
 function updateRiot(e, dt, see, d) {
-  const p = player, F = e.T.flame;
-  if (e.fireT > 0) {                                         // 噴火中
-    e.fireT -= dt;
+  const p = player, B = e.T.blast;
+  if (e.windT > 0) {                                         // 舉槍瞄準中：站著不動
     const want = Math.atan2(p.y - e.y, p.x - e.x);
     let da = want - e.aim; da = Math.atan2(Math.sin(da), Math.cos(da));
     e.aim += clamp(da, -2 * dt, 2 * dt);                     // 慢慢轉向玩家
-    if (d > 30) stepToward(e, p.x, p.y, e.T.speed * .4, dt);
-    // 火焰粒子：從噴嘴往前噴，越遠越散
-    for (let k = 0; k < 3; k++) {
-      const a = e.aim + rr(-F.half, F.half), sp = rr(110, 160);
-      R.particles.push({ x: e.x + Math.cos(e.aim) * 11, y: e.y + Math.sin(e.aim) * 11, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
-                         life: F.range / sp, col: ['#d8ff8a', '#8ae04a', '#3aa83a'][rnd(3)], s: rnd(2) + 2 });   // 綠色的腐蝕黏液
-    }
-    e.sfxT = (e.sfxT || 0) - dt;
-    if (e.sfxT <= 0) { e.sfxT = .12; sfxShot(clamp(1 - d / 300, .03, 1) * .1, .35); }   // 噴火聲：低沉的「呼——」
-    // 玩家在火焰扇形裡（而且沒被牆擋住）→ 受傷、著火
-    let pa = Math.atan2(p.y - e.y, p.x - e.x) - e.aim; pa = Math.atan2(Math.sin(pa), Math.cos(pa));
-    if (nearFloor(e, p) && d < F.range + p.r && Math.abs(pa) <= F.half + .12 && los(e.x, e.y, p.x, p.y)) {
-      e.flameAcc = (e.flameAcc || 0) + F.dps * dt;
-      if (e.flameAcc >= 3) { damagePlayer(e.flameAcc, e.x, e.y); e.flameAcc = 0; }   // 每 0.25 秒結算一次，畫面不會一直狂晃
-      if (state === 'raid' && !(p.burn > 0)) toast('🧪 你被腐蝕了！翻滾離開黏液範圍');
-      p.burn = BURN_TIME;                                     // 著火：重新計時（不疊加）
-    }
-    if (e.fireT <= 0) { e.cd = F.rest; e.flameAcc = 0; }
+    e.windT -= dt;
+    if (e.windT <= 0) { e.windT = 0; shotgunBlast(e, B.pellets, B.spread * 2 / (B.pellets - 1), B.dmg, B.range * 1.3 / 230); e.cd = B.rest; }
     return;
   }
   if (see) {
-    if (d > F.range * .7) stepToward(e, p.x, p.y, e.T.speed, dt);   // 靠近到射程內
-    if (d < F.range + 8 && e.seeT > e.T.react && e.cd <= 0) e.fireT = F.spray;   // 開始噴火
+    if (d > B.range * .7) stepToward(e, p.x, p.y, e.T.speed, dt);   // 靠近到射程內
+    if (d < B.range + 8 && e.seeT > e.T.react && e.cd <= 0) e.windT = B.wind;   // 停下來瞄準
   } else {
     e.lostT += dt;
     if (!stepToward(e, e.lastX, e.lastY, e.T.speed, dt)) e.aim = Math.atan2(e.lastY - e.y, e.lastX - e.x);
     if (e.lostT > 5 || e.stuck > 1.2) { e.state = 'patrol'; e.stuck = 0; pickPatrol(e); }
   }
 }
-// 怪物的遠程攻擊（不是開槍）：
-//   吐彈凝膠：吐出看得見、飛得比較慢的紫色黏液彈（可以閃），一次連吐 2 發
-//   巨型晶殼獸：一次扇形射出 3～5 顆晶體碎片
+// 敵人開槍（第 250 項：浣熊拿真正的槍，子彈從槍口出來、槍口冒火光）
+// 回傳槍口離身體中心多遠
+function enemyMuzzle(e, a) {
+  const G = RACC[e.type], md = muzzleDist(G.weapon) * (G.scale || 1);
+  R.particles.push({ x: e.x + Math.cos(a) * (md + 1) - 1, y: e.y + Math.sin(a) * (md + 1) - 1, vx: 0, vy: 0, life: .05, col: '#fff3a0', s: 3 });
+  return md;
+}
+// 霰彈：一次扇形射出 n 顆（每顆間隔 step 弧度，再加一點亂數）；life：飛幾秒（決定射程）
+function shotgunBlast(e, n, step, dmg, life) {
+  const md = enemyMuzzle(e, e.aim);
+  for (let k = 0; k < n; k++) {
+    const a = e.aim + (k - (n - 1) / 2) * step + rr(-.04, .04);
+    R.bullets.push({ fl: e.fl, ox: e.x, oy: e.y, x: e.x + Math.cos(a) * md, y: e.y + Math.sin(a) * md, vx: Math.cos(a) * 230 * BULLET_SPEED, vy: Math.sin(a) * 230 * BULLET_SPEED, dmg, owner: 'e', life: life / BULLET_SPEED });
+  }
+  sfxShot(clamp(1 - dist(e, player) / 400, .03, 1) * .22, .6);   // 霰彈槍低沉的「碰」
+}
+//   手槍浣熊、小混混浣熊：手槍子彈，手槍浣熊一次連開 2 發；小混混的子彈比較慢（看得到、閃得掉）
+//   重裝浣熊：霰彈槍，一次扇形射出 3～5 顆
 function enemyShoot(e) {
   const W = WEAPONS[e.T.weapon], vol = clamp(1 - dist(e, player) / 400, .03, 1) * .16;
-  if (e.type === 'heavy') {
-    const n = ri(3, 5);
-    for (let k = 0; k < n; k++) {
-      const a = e.aim + (k - (n - 1) / 2) * .16 + rr(-.04, .04);
-      R.bullets.push({ fl: e.fl, ox: e.x, oy: e.y - 4, x: e.x + Math.cos(a) * 12, y: e.y - 4 + Math.sin(a) * 12, vx: Math.cos(a) * 230 * BULLET_SPEED, vy: Math.sin(a) * 230 * BULLET_SPEED, dmg: 7, owner: 'e', life: 1.2 / BULLET_SPEED, kind: 'shard' });
-    }
-    e.cd = rr(1.3, 2.0);
-    sfxShot(vol, 1.8); beep(1600, .06, vol * .3, 'triangle');            // 晶體碎裂的清脆聲
-    return;
-  }
+  if (e.type === 'heavy') { shotgunBlast(e, ri(3, 5), .16, 7, 1.2); e.cd = rr(1.3, 2.0); return; }
   const a = e.aim + (Math.random() - .5) * 2 * e.T.acc * 1.2;   // 敵人散布 +20%
-  const spd = e.T.spit || 150;                       // 黏液彈速度（低階的比較慢）
-  R.bullets.push({ fl: e.fl, ox: e.x, oy: e.y - 3, x: e.x + Math.cos(a) * 9, y: e.y - 3 + Math.sin(a) * 9, vx: Math.cos(a) * spd * BULLET_SPEED, vy: Math.sin(a) * spd * BULLET_SPEED, dmg: W.dmg * e.T.dmgMul, owner: 'e', life: 1.6 * 150 / spd / BULLET_SPEED, kind: 'slime' });
+  const spd = e.T.spit || 150, md = enemyMuzzle(e, a);           // 子彈速度（低階的比較慢）
+  // wide：碰到玩家的判定比一般子彈寬一點（沿用原本黏液彈的大小，難度不變）
+  R.bullets.push({ fl: e.fl, ox: e.x, oy: e.y, x: e.x + Math.cos(a) * md, y: e.y + Math.sin(a) * md, vx: Math.cos(a) * spd * BULLET_SPEED, vy: Math.sin(a) * spd * BULLET_SPEED, dmg: W.dmg * e.T.dmgMul, owner: 'e', life: 1.6 * 150 / spd / BULLET_SPEED, wide: true });
   e.burst++;
   if (e.burst >= e.T.burst) { e.burst = 0; e.cd = e.T.gap ? rr(e.T.gap[0], e.T.gap[1]) : rr(.9, 1.7); } else e.cd = W.rate * 1.6;
-  sfxShot(vol * .7, .45);                                                // 「噗」的吐黏液聲
+  sfxShot(vol * .8, e.type === 'spitlow' ? .9 : 1.1);           // 手槍聲（小混混的舊手槍聲音比較悶）
 }
 
 // 子彈會不會被擋住：會擋路的東西大多也擋子彈；拒馬（鐵絲網架子）和「矮家具」子彈穿得過去
@@ -704,7 +694,7 @@ function updateBullets(dt) {
           }
           damageEnemy(e, b.dmg, b); b.dead = true; break;
         }
-      } else if (nearFloor(b, player) && Math.abs(player.x - b.x) < player.r + (b.kind === 'slime' ? 2 : 1) && Math.abs(player.y - b.y) < player.r + (b.kind === 'slime' ? 2 : 1)) { damagePlayer(b.dmg, b.x - b.vx, b.y - b.vy); b.dead = true; }   // 只打得到同一層的玩家
+      } else if (nearFloor(b, player) && Math.abs(player.x - b.x) < player.r + (b.wide ? 2 : 1) && Math.abs(player.y - b.y) < player.r + (b.wide ? 2 : 1)) { damagePlayer(b.dmg, b.x - b.vx, b.y - b.vy); b.dead = true; }   // 只打得到同一層的玩家
     }
     b.life -= dt; if (b.life <= 0) b.dead = true;
   }
@@ -1041,7 +1031,7 @@ function updateThrows(dt) {
         const d = dist(e, g);
         if (!e.alive || d >= S.radius || !nearFloor(e, g) || !los(g.x, g.y, e.x, e.y)) continue;
         const st = (1 + 2 * (1 - d / S.radius)) * pow;          // 爆炸點 3 秒 → 範圍邊緣 1 秒（天賦「爆破專家」再加長）
-        e.stun = Math.max(e.stun || 0, st); e.atkPh = null; e.windT = 0; e.fireT = 0;
+        e.stun = Math.max(e.stun || 0, st); e.atkPh = null; e.windT = 0;
         e.blind = Math.max(e.blind || 0, S.dur * pow); e.state = 'chase'; e.seeT = 0;
         R.floats.push({ x: e.x, y: e.y - 12, text: `暈眩 ${st.toFixed(1)}s`, t: 1, col: '#e8f0ff' });
       }

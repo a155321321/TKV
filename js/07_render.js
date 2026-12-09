@@ -71,14 +71,37 @@ function drawMonster(e) {
   const G = RACC[e.type], a = anim(e, e.type === 'dog' ? 9 : 11), t = performance.now() / 1000;
   const x = Math.round(e.x), y = Math.round(e.y), lift = e.atkPh === 'lunge' ? 3 : 0;   // 軍刀浣熊撲過去時整隻跳起來
   // 攻擊前的預警：小混混浣熊開槍前、軍刀浣熊撲過去前，整隻一閃一閃發白（越接近出手越亮）
-  const warn = e.windT > 0 && e.T.wind ? 1 - e.windT / e.T.wind : e.atkPh === 'wind' ? 1 - e.atkT / .4 : 0;
+  //   鎮暴浣熊開槍前停下來瞄準時也一樣（第 250 項）
+  const wind = e.T.wind || (e.T.blast && e.T.blast.wind);
+  const warn = e.windT > 0 && wind ? 1 - e.windT / wind : e.atkPh === 'wind' ? 1 - e.atkT / .4 : 0;
+  const wa = saberAngle(e);                                   // 軍刀揮砍時刀的角度（其他時候＝瞄準方向）
   if (G.scale) { ctx.save(); ctx.translate(x, y + 9); ctx.scale(G.scale, G.scale); ctx.translate(-x, -(y + 9)); }
-  drawRaccoon(x, y, lift, e.aim, G, a, e.flash > 0 ? 1 : 0);
-  if (warn > 0 && (t * 12 | 0) % 2) { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * warn * .6; drawRaccoon(x, y, lift, e.aim, G, a, 2); ctx.globalAlpha = ga; }
+  drawRaccoon(x, y, lift, e.aim, G, a, e.flash > 0 ? 1 : 0, wa);
+  if (warn > 0 && (t * 12 | 0) % 2) { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * warn * .6; drawRaccoon(x, y, lift, e.aim, G, a, 2, wa); ctx.globalAlpha = ga; }
   if (G.scale) ctx.restore();
+  drawSlash(e, x, y - lift);
+}
+// 軍刀浣熊揮砍的刀角度（第 250 項）：前搖時刀慢慢舉到頭上 → 衝出去時從上往下劈 → 硬直時刀慢慢收回來
+function saberAngle(e) {
+  if (e.type !== 'dog' || !e.atkPh) return e.aim;
+  const f = Math.cos(e.aim) > 0 ? 1 : -1;
+  if (e.atkPh === 'wind') return e.aim - f * 1.3 * clamp(1 - e.atkT / .4, 0, 1);
+  if (e.atkPh === 'lunge') return e.aim - f * 1.3 + f * 2.3 * clamp(1 - e.atkT / .12, 0, 1);
+  return e.aim + f * clamp(e.atkT / .5, 0, 1);                // rec：劈到底，再慢慢收回
+}
+// 揮刀的刀光：衝出去的時候和劈完的一小段時間，前方出現一道白色的弧線，慢慢淡掉
+function drawSlash(e, x, y) {
+  if (e.type !== 'dog' || !(e.atkPh === 'lunge' || (e.atkPh === 'rec' && e.atkT > .38))) return;
+  const f = Math.cos(e.aim) > 0 ? 1 : -1, k = e.atkPh === 'lunge' ? 1 : (e.atkT - .38) / .12;
+  const a0 = e.aim - f * 1.1, a1 = e.atkPh === 'lunge' ? e.aim - f * 1.1 + f * 2.1 * clamp(1 - e.atkT / .12, .2, 1) : e.aim + f;
+  const ga = ctx.globalAlpha; ctx.save(); ctx.lineCap = 'round';
+  ctx.globalAlpha = ga * .35 * k; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x, y, 13, Math.min(a0, a1), Math.max(a0, a1)); ctx.stroke();
+  ctx.globalAlpha = ga * .9 * k; ctx.strokeStyle = '#f4faff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, 13, Math.min(a0, a1), Math.max(a0, a1)); ctx.stroke();
+  ctx.restore();
 }
 // 畫一隻浣熊敵人：(x, y) 腳的位置、lift 離地多高、G 裝備；F：0 正常、1 被打中閃白、2 疊在上面的白色預警光（不畫影子和武器）
-function drawRaccoon(x, y, lift, aim, G, o, F) {
+// wa：武器的角度（軍刀揮砍時和瞄準方向不一樣；沒給＝瞄準方向）
+function drawRaccoon(x, y, lift, aim, G, o, F, wa = aim) {
   const FUR = '#7a7a82', LIGHT = '#9a9aa2', BELLY = '#c8c8cc', LEG = '#2a2a30', OL = '#16161c';
   const C = col => F ? '#fff' : col, R = (x0, y0, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(x0, y0, w, h); };
   const Q = (x0, y0, w, h, col) => R(x0, y0, w, h, F === 2 ? '#fff' : col);         // 外框：被打中時維持深色，預警光時也變白
@@ -87,7 +110,7 @@ function drawRaccoon(x, y, lift, aim, G, o, F) {
   const yb = y - lift + (fr >= 0 && Math.floor(o.ph * 2) % 2 ? -1 : 0), yl = y - lift;
   const face = Math.cos(aim) > 0 ? 1 : -1, back = Math.sin(aim) < 0;
   if (F !== 2) { R(x - 6, y + 7, 13, 3, 'rgba(0,0,0,.4)'); R(x - 5, y + 6, 11, 1, 'rgba(0,0,0,.4)'); }   // 影子（跳起來時留在地上）
-  const weapon = () => { if (F !== 2) drawGun(G.weapon, x, yb + 1, aim, { paw: C(FUR) }); };
+  const weapon = () => { if (F !== 2) drawGun(G.weapon, x, yb + 1, wa, { paw: C(FUR) }); };
   // 條紋尾巴：在背後，走路時上下晃
   const sway = fr >= 0 ? (fr ? -1 : 1) : Math.round(Math.sin(performance.now() / 300));
   const tx = face > 0 ? x - 11 : x + 5, ty = yb - 1 + sway;
@@ -1644,18 +1667,11 @@ function drawCrosshair(p, c = ctx) {   // c：要畫在哪張畫布（出擊時�
 function drawFx() {
   for (const b of R.bullets) {
     const x = Math.round(b.x), y = Math.round(b.y);
-    if (b.kind === 'slime') {                  // 紫色黏液彈：4×4 的圓球，有亮點和拖尾
-      ctx.globalAlpha = .4; ctx.fillStyle = '#9a5ad0'; ctx.fillRect(Math.round(b.x - b.vx * .03) - 1, Math.round(b.y - b.vy * .03) - 1, 3, 3); ctx.globalAlpha = 1;
-      ctx.fillStyle = '#2a0e3a'; ctx.fillRect(x - 2, y - 1, 5, 3); ctx.fillRect(x - 1, y - 2, 3, 5);
-      ctx.fillStyle = '#c48aff'; ctx.fillRect(x - 1, y - 1, 3, 3); ctx.fillStyle = '#f0d8ff'; ctx.fillRect(x - 1, y - 1, 1, 1);
-      continue;
-    }
-    // 子彈和晶體碎片：一條細直線的「火光」（摩擦空氣發光）：前端接近白色 → 亮黃 → 橘色，外面一層淡淡的光暈
+    // 子彈（第 250 項：敵人也改成真正的子彈，沒有黏液彈、晶體碎片了）：一條細直線的「火光」（摩擦空氣發光）：前端接近白色 → 亮黃 → 橘色，外面一層淡淡的光暈
     // 用「發光疊加」的方式畫，在暗的地方也很醒目；沒有彈頭
     const sp = Math.hypot(b.vx, b.vy) || 1, L = clamp(sp * .022, 10, 14), ux = b.vx / sp, uy = b.vy / sp;
     const x0 = b.x - ux * L, y0 = b.y - uy * L;
-    const stops = b.kind === 'shard' ? [[0, '80,200,255,0'], [.6, '140,230,255,.8'], [1, '235,252,255,1']]
-                : b.owner === 'p' ? [[0, '255,110,20,0'], [.5, '255,190,60,.85'], [1, '255,255,230,1']]
+    const stops = b.owner === 'p' ? [[0, '255,110,20,0'], [.5, '255,190,60,.85'], [1, '255,255,230,1']]
                 : [[0, '255,80,30,0'], [.5, '255,150,60,.85'], [1, '255,230,190,1']];
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
     const grad = a => { const g = ctx.createLinearGradient(x0, y0, b.x, b.y); for (const [k, c] of stops) { const p4 = c.split(','); g.addColorStop(k, `rgba(${p4[0]},${p4[1]},${p4[2]},${p4[3] * a})`); } return g; };
