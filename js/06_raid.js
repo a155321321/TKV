@@ -650,7 +650,7 @@ function enemyShoot(e) {
   const W = WEAPONS[e.T.weapon], vol = clamp(1 - dist(e, player) / 400, .03, 1) * .16;
   if (e.type === 'heavy') { shotgunBlast(e, ri(3, 5), .16, 7, 1.2); e.cd = rr(1.3, 2.0); return; }
   const a = e.aim + (Math.random() - .5) * 2 * e.T.acc * 1.2;   // 敵人散布 +20%
-  const spd = e.T.spit || 150, md = enemyMuzzle(e, a);           // 子彈速度（低階的比較慢）
+  const spd = e.T.spit || 150, md = enemyMuzzle(e, a);           // 子彈速度（見 02_data.js 的 spit；射程不變）
   // wide：碰到玩家的判定比一般子彈寬一點（沿用原本黏液彈的大小，難度不變）
   R.bullets.push({ fl: e.fl, ox: e.x, oy: e.y, x: e.x + Math.cos(a) * md, y: e.y + Math.sin(a) * md, vx: Math.cos(a) * spd * BULLET_SPEED, vy: Math.sin(a) * spd * BULLET_SPEED, dmg: W.dmg * e.T.dmgMul, owner: 'e', life: 1.6 * 150 / spd / BULLET_SPEED, wide: true });
   e.burst++;

@@ -199,11 +199,11 @@ for (const k in ADS) WEAPONS[k].ads = ADS[k];
 //   hp 血量、speed 速度、view 視野距離、keep 喜歡保持的距離、acc 準度(越小越準)
 //   react 看到你多久後開火、burst 一次連開幾發、melee 近戰傷害；body 身體顏色
 const ENEMY = {
-  raider: { name: '手槍浣熊',   hp: 60,  speed: 40, r: 6, body: '#9a5ad0', view: 170, weapon: 'pistol', keep: 90,  acc: 0.13, react: 0.55, burst: 2, dmgMul: 0.5 },
-  // 小混混浣熊（低階）：要靠近到 atk 像素內才會攻擊；每次開槍前有 wind 秒的前搖（站著瞄準、身體閃白）；
-  // 一次開 1 發、間隔 gap 秒、子彈比較慢（spit，看得到也閃得掉）；比較快放棄追（giveUp 秒）、只被 hear 像素內的槍聲吸引
+  raider: { name: '手槍浣熊',   hp: 60,  speed: 40, r: 6, body: '#9a5ad0', view: 170, weapon: 'pistol', keep: 90,  acc: 0.13, react: 0.55, burst: 2, dmgMul: 0.5, spit: 230 },   // spit：子彈速度（第 258 項：150→230）
+  // 小混混浣熊（低階）：要靠近到 atk 像素內才會攻擊；每次開槍前有 wind 秒的前搖（站著瞄準）；
+  // 一次開 1 發、間隔 gap 秒、子彈比較慢（spit，看得到也閃得掉；第 258 項：120→180）；比較快放棄追（giveUp 秒）、只被 hear 像素內的槍聲吸引
   spitlow: { name: '小混混浣熊', hp: 40, speed: 34, r: 5, body: '#d89ae8', view: 170, weapon: 'pistol', keep: 80, acc: 0.15, react: 0.2, burst: 1, dmgMul: 0.5,
-             atk: 110, wind: 1.0, gap: [1.6, 2.6], spit: 120, giveUp: 2, hear: 150 },
+             atk: 110, wind: 1.0, gap: [1.6, 2.6], spit: 180, giveUp: 2, hear: 150 },
   dog:    { name: '軍刀浣熊',   hp: 35,  speed: 88, r: 5, body: '#b8e04a', view: 150, melee: 9 },
   heavy:  { name: '重裝浣熊',   hp: 160, speed: 32, r: 8, body: '#4a8ad0', view: 200, weapon: 'shotgun', keep: 110, acc: 0.09, react: 0.4, burst: 1, dmgMul: 0.45 },
   // 鎮暴浣熊：防暴盾只擋正面（armor 護甲要先打光才扣血）；第 250 項：靠近後用霰彈槍（blast）
