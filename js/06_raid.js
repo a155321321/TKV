@@ -557,7 +557,7 @@ function updateEnemy(e, dt) {
     stepToward(e, see ? p.x : e.lastX, see ? p.y : e.lastY, T.speed, dt);
     // 靠近到 20 像素內 → 開始前搖；撲的方向現在就決定好（前搖中不會跟著主角轉）
     if (see && d < 20 && e.cd <= 0 && nearFloor(e, p)) {
-      e.atkPh = 'wind'; e.atkT = .4; e.atkDir = Math.atan2(p.y - e.y, p.x - e.x); e.aim = e.atkDir;
+      e.atkPh = 'wind'; e.atkT = SABER_WIND; e.atkDir = Math.atan2(p.y - e.y, p.x - e.x); e.aim = e.atkDir;
       if (AC) beep(900, .12, .04 * clamp(1 - d / 200, .2, 1), 'sawtooth');   // 「嘶」
     }
     if (!see) { e.lostT += dt; if (e.lostT > 4 || e.stuck > 1.2) { e.state = 'patrol'; e.stuck = 0; e.barked = false; pickPatrol(e); } }   // 放棄追了，下次發現會再吠
@@ -583,14 +583,17 @@ function updateEnemy(e, dt) {
     if (e.lostT > (T.giveUp || 5) || e.stuck > 1.2) { e.state = 'patrol'; e.stuck = 0; pickPatrol(e); }
   }
 }
-// 軍刀浣熊的揮砍（第 250 項）：前搖 0.4 秒（舉刀、身體閃白）→ 往前衝 0.12 秒（衝 14 像素、刀往下劈）→ 劈到的瞬間主角還在前方 18 像素內才受傷 → 硬直 0.5 秒
+// 軍刀浣熊的揮砍（第 250 項）：前搖（舉刀）→ 往前衝（衝 14 像素、刀往下劈）
+//   第 257 項：前搖 0.4→0.2 秒、揮刀 0.12→0.06 秒（都快一倍；衝的距離不變）
+const SABER_WIND = .2, SABER_SWING = .06;
+//  → 劈到的瞬間主角還在前方 18 像素內才受傷 → 硬直 0.5 秒
 function updateLunge(e, dt) {
   const p = player;
   e.atkT -= dt;
   if (e.atkPh === 'wind') {
-    if (e.atkT <= 0) { e.atkPh = 'lunge'; e.atkT = .12; e.lungeHit = false; sfxSwish(e); }   // 揮刀的「咻」
+    if (e.atkT <= 0) { e.atkPh = 'lunge'; e.atkT = SABER_SWING; e.lungeHit = false; sfxSwish(e); }   // 揮刀的「咻」
   } else if (e.atkPh === 'lunge') {
-    const s = 14 / .12 * dt; moveEnt(e, Math.cos(e.atkDir) * s, Math.sin(e.atkDir) * s);
+    const s = 14 / SABER_SWING * dt; moveEnt(e, Math.cos(e.atkDir) * s, Math.sin(e.atkDir) * s);
     if (e.atkT <= 0) {
       // 劈下去的那一刻：主角在牠前方（左右 60 度內）、18 像素內、同一層 → 砍到
       const d = dist(e, p);

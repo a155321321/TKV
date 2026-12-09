@@ -81,15 +81,15 @@ function drawMonster(e) {
 function saberAngle(e) {
   if (e.type !== 'dog' || !e.atkPh) return e.aim;
   const f = Math.cos(e.aim) > 0 ? 1 : -1;
-  if (e.atkPh === 'wind') return e.aim - f * 1.3 * clamp(1 - e.atkT / .4, 0, 1);
-  if (e.atkPh === 'lunge') return e.aim - f * 1.3 + f * 2.3 * clamp(1 - e.atkT / .12, 0, 1);
+  if (e.atkPh === 'wind') return e.aim - f * 1.3 * clamp(1 - e.atkT / SABER_WIND, 0, 1);
+  if (e.atkPh === 'lunge') return e.aim - f * 1.3 + f * 2.3 * clamp(1 - e.atkT / SABER_SWING, 0, 1);
   return e.aim + f * clamp(e.atkT / .5, 0, 1);                // rec：劈到底，再慢慢收回
 }
 // 揮刀的刀光：衝出去的時候和劈完的一小段時間，前方出現一道白色的弧線，慢慢淡掉
 function drawSlash(e, x, y) {
   if (e.type !== 'dog' || !(e.atkPh === 'lunge' || (e.atkPh === 'rec' && e.atkT > .38))) return;
   const f = Math.cos(e.aim) > 0 ? 1 : -1, k = e.atkPh === 'lunge' ? 1 : (e.atkT - .38) / .12;
-  const a0 = e.aim - f * 1.1, a1 = e.atkPh === 'lunge' ? e.aim - f * 1.1 + f * 2.1 * clamp(1 - e.atkT / .12, .2, 1) : e.aim + f;
+  const a0 = e.aim - f * 1.1, a1 = e.atkPh === 'lunge' ? e.aim - f * 1.1 + f * 2.1 * clamp(1 - e.atkT / SABER_SWING, .2, 1) : e.aim + f;
   const ga = ctx.globalAlpha; ctx.save(); ctx.lineCap = 'round';
   ctx.globalAlpha = ga * .35 * k; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x, y, 13, Math.min(a0, a1), Math.max(a0, a1)); ctx.stroke();
   ctx.globalAlpha = ga * .9 * k; ctx.strokeStyle = '#f4faff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, 13, Math.min(a0, a1), Math.max(a0, a1)); ctx.stroke();
