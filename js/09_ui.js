@@ -240,7 +240,7 @@ function taskConds(tk) {
   if (tk.type === 'wip') return [['🚧 這個任務還在製作中，可以先跳過', false]];
   if (tk.type === 'deliver') return tk.items.map(([id, n]) => [`${ITEMS[id].name} ${Math.min(countHome(id), n)}/${n}`, countHome(id) >= n]);
   if (tk.type === 'killExtract') return [[`消滅怪物 ${save.task.prog}/${tk.n}`, save.task.prog >= tk.n], ['之後活著撤離', !!save.task.ext]];
-  if (tk.type === 'kill' && tk.where) return [[`打倒倉庫菁英（巨型晶殼獸） ${save.task.prog}/${tk.n}`, save.task.prog >= tk.n]];   // 第 222 項
+  if (tk.type === 'kill' && tk.where) return [[`打倒倉庫菁英（重裝浣熊） ${save.task.prog}/${tk.n}`, save.task.prog >= tk.n]];   // 第 222 項
   if (tk.type === 'visitExtract') return [...tk.places.map(([, name], k) => [`走進${name}`, visited(k)]), ['之後活著撤離', !!save.task.ext]];
   if (tk.type === 'repairExtract') return [[`修好故障路燈 ${save.task.prog}/${tk.n}`, save.task.prog >= tk.n], ['之後活著撤離', !!save.task.ext]];
   return [[`進度 ${save.task.prog}/${tk.n}`, save.task.prog >= tk.n]];
@@ -257,7 +257,7 @@ function renderNpc() {
   if (npcDown()) {
     const need = tk.items[0], have = Math.min(countHome(need[0]), need[1]), can = questCanClaim(tk);
     body = say(can ? ['……那是……抗生素？', '快……給我……']
-                   : ['……拜託……幫幫我……', '外面那些凝膠……我被咬傷了，傷口一直在發燒……', '幫我找……抗生素……櫃子、冰箱裡……應該會有……'])
+                   : ['……拜託……幫幫我……', '外面那些浣熊……我被砍傷了，傷口一直在發燒……', '幫我找……抗生素……櫃子、冰箱裡……應該會有……'])
       + `<div class="sub" style="margin-top:10px">${ITEMS[need[0]].name} ${have}/${need[1]}（倉庫＋背包都算）</div>`
       + (can ? `<button class="big" data-act="npcGive">💊 把${ITEMS[need[0]].name}給他</button>　` : '');
   } else {

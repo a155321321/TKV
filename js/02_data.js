@@ -199,15 +199,15 @@ for (const k in ADS) WEAPONS[k].ads = ADS[k];
 //   hp 血量、speed 速度、view 視野距離、keep 喜歡保持的距離、acc 準度(越小越準)
 //   react 看到你多久後開火、burst 一次連開幾發、melee 近戰傷害；body 身體顏色
 const ENEMY = {
-  raider: { name: '吐彈凝膠',   hp: 60,  speed: 40, r: 6, body: '#9a5ad0', view: 170, weapon: 'pistol', keep: 90,  acc: 0.13, react: 0.55, burst: 2, dmgMul: 0.5 },
+  raider: { name: '手槍浣熊',   hp: 60,  speed: 40, r: 6, body: '#9a5ad0', view: 170, weapon: 'pistol', keep: 90,  acc: 0.13, react: 0.55, burst: 2, dmgMul: 0.5 },
   // 小吐彈凝膠（低階）：要靠近到 atk 像素內才會攻擊；每次吐之前有 wind 秒的前搖（身體鼓起來發亮）；
   // 一次吐 1 發、間隔 gap 秒、黏液彈比較慢（spit）；比較快放棄追（giveUp 秒）、只被 hear 像素內的槍聲吸引
-  spitlow: { name: '小吐彈凝膠', hp: 40, speed: 34, r: 5, body: '#d89ae8', view: 170, weapon: 'pistol', keep: 80, acc: 0.15, react: 0.2, burst: 1, dmgMul: 0.5,
+  spitlow: { name: '小混混浣熊', hp: 40, speed: 34, r: 5, body: '#d89ae8', view: 170, weapon: 'pistol', keep: 80, acc: 0.15, react: 0.2, burst: 1, dmgMul: 0.5,
              atk: 110, wind: 1.0, gap: [1.6, 2.6], spit: 120, giveUp: 2, hear: 150 },
-  dog:    { name: '跳跳凝膠',   hp: 35,  speed: 88, r: 5, body: '#b8e04a', view: 150, melee: 9 },
-  heavy:  { name: '巨型晶殼獸', hp: 160, speed: 32, r: 8, body: '#4a8ad0', view: 200, weapon: 'rifle', keep: 110, acc: 0.09, react: 0.4, burst: 1, dmgMul: 0.45 },
+  dog:    { name: '軍刀浣熊',   hp: 35,  speed: 88, r: 5, body: '#b8e04a', view: 150, melee: 9 },
+  heavy:  { name: '重裝浣熊',   hp: 160, speed: 32, r: 8, body: '#4a8ad0', view: 200, weapon: 'rifle', keep: 110, acc: 0.09, react: 0.4, burst: 1, dmgMul: 0.45 },
   // 晶盾獸：正面的晶體盾只擋正面（armor 護甲要先打光才扣血）；靠近後噴腐蝕黏液（flame）
-  riot:   { name: '晶盾獸',     hp: 100, armor: 120, speed: 32, r: 7, body: '#3aa86a', view: 170, react: 0.4,
+  riot:   { name: '鎮暴浣熊',   hp: 100, armor: 120, speed: 32, r: 7, body: '#3aa86a', view: 170, react: 0.4,
             flame: { range: 70, half: 20 * Math.PI / 180, dps: 12, spray: 1.5, rest: 1.2 } },
 };
 // 擊殺獎勵（第 3 步從 killEnemy 搬過來，數字沒改）
@@ -276,7 +276,7 @@ const MAPS = [
   // 地圖改成正方形、面積變大（小鎮約 +45%、林場約 +30%）→ 遊蕩的怪物、時間跟著增加
   { id: 'town', name: '廢棄小鎮', desc: '房屋多、敵人較少。適合新手熟悉操作。可以從地下室出口原路返回。', theme: 'town',
     enemies: { raider: 13, dog: 7 } },   // 另外超市、辦公室、公園、加油站、二樓還有固定守衛
-  { id: 'forest', name: '北方林場', desc: '樹林擋住視線。中央營地有巨型晶殼獸和保險箱。', theme: 'forest',
+  { id: 'forest', name: '北方林場', desc: '樹林擋住視線。中央營地有重裝浣熊和保險箱。', theme: 'forest',
     enemies: { raider: 13, dog: 12 } },
   { id: 'map3', name: '？？？', desc: '尚未開放（第三張地圖）', locked: true },
 ];
@@ -313,15 +313,15 @@ const TASKS = [
   { id: 'parts', name: '零件需求', desc: '要修理發電機。交付機械零件和電池。', type: 'deliver', items: [['parts', 3], ['battery', 2]], reward: { money: 600 }, unlock: ['printer'] },
   // repairExtract（第 219 項）：用扳手修好 n 盞故障路燈（可以分好幾場累積），達成後再成功撤離一次；完成後小鎮的路燈變亮（見 06_raid.js 的 setupTownLamps）
   { id: 'fix_lamps', name: '修復路燈', desc: '背包裡帶著扳手到廢棄小鎮，在冒電光的故障路燈旁邊按住 E 修理。修好 5 盞，然後活著撤離。', type: 'repairExtract', n: 5, note: '小鎮的路燈變亮', reward: {} },
-  { id: 'clear_dogs', name: '清除威脅', desc: '野外的跳跳凝膠越來越多。消滅 4 隻跳跳凝膠（任何地圖）。', type: 'kill', target: 'dog', n: 4, reward: { money: 500 }, unlock: ['lab'] },
+  { id: 'clear_dogs', name: '清除威脅', desc: '野外的軍刀浣熊越來越多。消滅 4 隻軍刀浣熊（任何地圖）。', type: 'kill', target: 'dog', n: 4, reward: { money: 500 }, unlock: ['lab'] },
   // visitExtract（第 221 項）：走進 places 列的每個地方（可以分好幾場，進度會留著），全部去過再成功撤離一次
   //   prog 用「位元」記哪幾個去過了（第 1 個＝1、第 2 個＝2、第 3 個＝4）；任務進行中，槍械室的槍械櫃一定有一把好槍（見 06_raid.js 的 setupPolice）
   { id: 'police', name: '探索警察局', desc: '到廢棄小鎮的警察局，走進槍械室、證物室和地下室的拘留室看看，然後活著撤離。可以分好幾趟完成。', type: 'visitExtract',
     places: [['armory', '槍械室'], ['evidence', '證物室'], ['cells', '地下室拘留室']], note: '槍械室裡一定有一把好槍', reward: {} },
   // where（第 222 項）：只算守在那裡的怪物（warehouse＝廢棄大倉庫裡的巨型晶殼獸；被引到外面才打倒也算，見 06_raid.js 的 setupWarehouseBoss）
-  { id: 'warehouse_boss', name: '清除倉庫菁英', desc: '打倒守在廢棄小鎮大倉庫裡的巨型晶殼獸（倉庫菁英）。', type: 'kill', target: 'heavy', where: 'warehouse', map: 'town', n: 1, reward: {}, unlock: ['forest'] },   // 第一章的最後一關：打贏才開放北方林場
+  { id: 'warehouse_boss', name: '清除倉庫菁英', desc: '打倒守在廢棄小鎮大倉庫裡的重裝浣熊（倉庫菁英）。', type: 'kill', target: 'heavy', where: 'warehouse', map: 'town', n: 1, reward: {}, unlock: ['forest'] },   // 第一章的最後一關：打贏才開放北方林場
   // ---- 第二章：北方林場 ----
-  { id: 'scout_camp', name: '營地偵查', desc: '在北方林場消滅 1 隻巨型晶殼獸。', type: 'kill', target: 'heavy', map: 'forest', n: 1, reward: { money: 800, items: [['ammo_r', 60]] } },
+  { id: 'scout_camp', name: '營地偵查', desc: '在北方林場消滅 1 隻重裝浣熊。', type: 'kill', target: 'heavy', map: 'forest', n: 1, reward: { money: 800, items: [['ammo_r', 60]] } },
   { id: 'lost_radio', name: '失落的無線電', desc: '北方林場營地中央的保險箱裡有一台軍用無線電。把它帶回來。', type: 'deliver', items: [['radio', 1]], reward: { money: 500 } },
   { id: 'call_heli', name: '呼叫撤離直升機', desc: '修好無線電就能呼叫直升機，逃離這個地區！需要加密硬碟、電池和一根金條（付給飛行員）。', type: 'deliver', items: [['drive', 1], ['battery', 4], ['gold', 1]], final: true },
 ];
@@ -332,13 +332,13 @@ const REMOVED_TASKS = { supplies: 'parts' };
 const CHAPTERS = [{ name: '第一章：廢棄小鎮', from: 'first_raid' }, { name: '第二章：北方林場', from: 'scout_camp' }];
 // 第 215 項：浣熊交代任務時說的話（用任務的 id 對應；沒寫的任務就直接念任務說明）
 const TASK_TALK = {
-  first_hunt: ['外面那些凝膠越來越多了，你得先練練身手。', '去打倒 10 隻，然後活著回來。分好幾趟也沒關係。', '你回來之前，我把通往靶場的那堆雜物清一清。'],
+  first_hunt: ['外面那些拿刀拿槍的浣熊越來越多了，你得先練練身手。', '去打倒 10 隻，然後活著回來。分好幾趟也沒關係。', '你回來之前，我把通往靶場的那堆雜物清一清。'],
   fix_lamps:  ['晚上外面一片漆黑，很多路燈都壞了，有的還在冒電光。', '帶把扳手去小鎮，修好 5 盞冒電光的路燈，然後活著回來。', '扳手可以跟我買，倉庫的工具箱裡偶爾也撿得到。', '路燈亮了，晚上出門會安全很多。'],
-  clear_dogs: ['跳跳凝膠在附近亂竄，晚上吵得我睡不著。', '去打倒 4 隻。牠們留下的碎片，我想拿來研究看看。'],
+  clear_dogs: ['軍刀浣熊在附近亂竄，晚上吵得我睡不著。', '去打倒 4 隻，讓附近安靜一點。'],
   police:     ['警察局裡也許還留著武器和線索。', '去槍械室、證物室，還有地下室的拘留室看看，然後活著回來。'],
-  warehouse_boss: ['小鎮的大倉庫裡，住著一隻巨型晶殼獸。', '打倒牠，就證明你準備好往北走了。', '把牠引出倉庫再打倒也算數，別硬碰硬。'],
+  warehouse_boss: ['小鎮的大倉庫裡，住著一隻重裝浣熊。', '打倒牠，就證明你準備好往北走了。', '把牠引出倉庫再打倒也算數，別硬碰硬。'],
   parts:      ['發電機壞了，沒電什麼都做不了。', '帶 3 個機械零件和 2 顆電池回來，我來修。', '修好了，角落那台 3D 列印機也能動了。'],
-  scout_camp: ['北方林場有個營地，聽說有一隻巨型晶殼獸守在那裡。', '去把牠解決掉，我們才能靠近營地。'],
+  scout_camp: ['北方林場有個營地，聽說有一隻重裝浣熊守在那裡。', '去把牠解決掉，我們才能靠近營地。'],
   lost_radio: ['營地中央的保險箱裡，有一台軍用無線電。', '把它帶回來，我們就有機會聯絡外面的人。'],
   call_heli:  ['無線電能用了！只要呼叫直升機，我們就能離開這裡。', '還需要一顆加密硬碟、4 顆電池，和一根金條付給飛行員。'],
 };

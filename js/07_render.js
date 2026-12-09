@@ -55,61 +55,79 @@ function drawHuman(x, y, body, head, aim, flash, gunLen = 9, o = {}) {
   ctx.fillStyle = '#111'; ctx.fillRect(x + ex, yb - 7, 1, 2); ctx.fillRect(x + ex + 2, yb - 7, 1, 2);   // 眼睛
   if (!back) gun();
 }
-// ===== 怪物（原創：果凍身體＋發光核心；大隻的背上有晶體）=====
-// w、h：身體大小；col 身體、dark 外框、core 核心顏色
-const MON = {
-  dog:    { w: 12, h: 9,  col: '#b8e04a', dark: '#4a6a10', core: '#fff27a' },                // 跳跳凝膠：小、黃綠色、會跳
-  raider: { w: 15, h: 12, col: '#9a5ad0', dark: '#3a1a5a', core: '#ff8ae8' },                // 吐彈凝膠：紫色
-  spitlow: { w: 12, h: 10, col: '#d89ae8', dark: '#5a2a6a', core: '#ffd0f4' },               // 小吐彈凝膠：比較小、淡粉紫色
-  heavy:  { w: 21, h: 15, col: '#4a8ad0', dark: '#122a5a', core: '#7af0ff', crystals: true }, // 巨型晶殼獸：大、藍色、背上有晶體
-  riot:   { w: 16, h: 13, col: '#3aa86a', dark: '#0e4a26', core: '#d8ff8a' },                // 晶盾獸：綠色、正面有晶體盾
+// ===== 敵人：武裝浣熊（第 249 項：原本的凝膠怪物全部改成浣熊；身形和商人浣熊一樣，越強的身上裝備越完整）=====
+// weapon：手上拿的東西（GUN_SPR 的小圖）
+// band 紅頭巾、rag 破布衣服、cap 鴨舌帽、vest 背心、plate 防彈板、helm 頭盔（耳朵從頭盔兩側的洞冒出來）、visor 透明面罩、pads 護肩
+// scale：體型放大（重裝浣熊比較大隻）；tall：從腳往上多高（血條、屋頂遮擋用）；dark：被打中時地上痕跡的顏色（暫時沿用原本的）
+const RACC = {
+  dog:     { weapon: 'saber',    band: '#c83a2a', tall: 20, dark: '#4a6a10' },                                                   // 軍刀浣熊
+  spitlow: { weapon: 'pistol_b', rag: '#8a6a44', tall: 20, dark: '#5a2a6a' },                                                    // 小混混浣熊
+  raider:  { weapon: 'pistol',   cap: '#4a5a3a', vest: '#5a6248', tall: 21, dark: '#3a1a5a' },                                   // 手槍浣熊
+  riot:    { weapon: 'shotgun',  helm: '#1e2a44', visor: true, vest: '#2a3450', plate: '#3e4a68', tall: 23, dark: '#0e4a26' },   // 鎮暴浣熊（盾牌另外畫：drawShield）
+  heavy:   { weapon: 'shotgun',  helm: '#3a4430', vest: '#4a5438', plate: '#5e6a46', pads: true, scale: 1.25, tall: 28, dark: '#122a5a' },   // 重裝浣熊
 };
-const monTop = e => Math.round(e.y) + 6 - MON[e.type].h;   // 怪物頭頂的 y（血條畫在這上面）
+const monTop = e => Math.round(e.y) + 6 - RACC[e.type].tall;   // 敵人頭頂的 y（血條畫在這上面）
 function drawMonster(e) {
-  const S = MON[e.type], fl = e.flash > 0, x = Math.round(e.x), gy = Math.round(e.y);
-  const a = anim(e, e.type === 'dog' ? 7 : 10), t = performance.now() / 1000;
-  // 果凍的彈性：移動時一伸一縮（壓扁↔拉高），停著的時候慢慢呼吸；跳跳凝膠還會跳起來
-  const bounce = a.mv > .3 ? Math.abs(Math.sin(a.ph * Math.PI)) : (Math.sin(t * 3 + e.x) * .5 + .5) * .4;
-  let swell = e.windT > 0 && e.T.wind ? 1 - e.windT / e.T.wind : 0;   // 低階吐彈凝膠的前搖：慢慢鼓起來
-  const crouch = e.atkPh === 'wind' ? 1 - e.atkT / .4 : 0;           // 跳跳凝膠的前搖：越壓越扁
-  if (crouch) swell = crouch;                                         // 也一起發亮（預警）
-  const w = S.w + Math.round((1 - bounce) * 2) + Math.round((e.T.wind ? swell : 0) * 4) + Math.round(crouch * 4),
-        h = S.h - Math.round((1 - bounce) * 2) + Math.round((e.T.wind ? swell : 0) * 3) - Math.round(crouch * 4);
-  const hop = e.atkPh === 'lunge' ? 4 : e.type === 'dog' && a.mv > .3 && !e.atkPh ? Math.round(bounce * 4) : 0;   // 撲出去時整隻跳起來
-  const bottom = gy + 6 - hop, top = bottom - h;
-  ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(x - (S.w >> 1), gy + 5, S.w, 3);    // 影子（跳起來時留在地上）
-  // 背上的晶體（巨型晶殼獸）：三根尖尖的晶柱，畫在身體後面
-  if (S.crystals) for (const [dx, ch] of [[-6, 6], [0, 9], [6, 6]]) {
-    const cx = x + dx;
-    for (let k = 0; k < ch; k++) {
-      const hw = Math.max(0, Math.round((ch - k) / ch * 2.5));
-      ctx.fillStyle = S.dark; ctx.fillRect(cx - hw - 1, top + 2 - k, hw * 2 + 3, 1);
-      ctx.fillStyle = fl ? '#fff' : k > ch * .6 ? '#e8fcff' : '#7af0ff'; ctx.fillRect(cx - hw, top + 2 - k, hw * 2 + 1, 1);
-    }
+  const G = RACC[e.type], a = anim(e, e.type === 'dog' ? 9 : 11), t = performance.now() / 1000;
+  const x = Math.round(e.x), y = Math.round(e.y), lift = e.atkPh === 'lunge' ? 3 : 0;   // 軍刀浣熊撲過去時整隻跳起來
+  // 攻擊前的預警：小混混浣熊開槍前、軍刀浣熊撲過去前，整隻一閃一閃發白（越接近出手越亮）
+  const warn = e.windT > 0 && e.T.wind ? 1 - e.windT / e.T.wind : e.atkPh === 'wind' ? 1 - e.atkT / .4 : 0;
+  if (G.scale) { ctx.save(); ctx.translate(x, y + 9); ctx.scale(G.scale, G.scale); ctx.translate(-x, -(y + 9)); }
+  drawRaccoon(x, y, lift, e.aim, G, a, e.flash > 0 ? 1 : 0);
+  if (warn > 0 && (t * 12 | 0) % 2) { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * warn * .6; drawRaccoon(x, y, lift, e.aim, G, a, 2); ctx.globalAlpha = ga; }
+  if (G.scale) ctx.restore();
+}
+// 畫一隻浣熊敵人：(x, y) 腳的位置、lift 離地多高、G 裝備；F：0 正常、1 被打中閃白、2 疊在上面的白色預警光（不畫影子和武器）
+function drawRaccoon(x, y, lift, aim, G, o, F) {
+  const FUR = '#7a7a82', LIGHT = '#9a9aa2', BELLY = '#c8c8cc', LEG = '#2a2a30', OL = '#16161c';
+  const C = col => F ? '#fff' : col, R = (x0, y0, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(x0, y0, w, h); };
+  const Q = (x0, y0, w, h, col) => R(x0, y0, w, h, F === 2 ? '#fff' : col);         // 外框：被打中時維持深色，預警光時也變白
+  const fr = (o.mv || 0) > .3 ? Math.floor(o.ph) % 2 : -1;
+  const lh = fr < 0 ? [3, 3] : fr === 0 ? [2, 4] : [4, 2];
+  const yb = y - lift + (fr >= 0 && Math.floor(o.ph * 2) % 2 ? -1 : 0), yl = y - lift;
+  const face = Math.cos(aim) > 0 ? 1 : -1, back = Math.sin(aim) < 0;
+  if (F !== 2) { R(x - 6, y + 7, 13, 3, 'rgba(0,0,0,.4)'); R(x - 5, y + 6, 11, 1, 'rgba(0,0,0,.4)'); }   // 影子（跳起來時留在地上）
+  const weapon = () => { if (F !== 2) drawGun(G.weapon, x, yb + 1, aim, { paw: C(FUR) }); };
+  // 條紋尾巴：在背後，走路時上下晃
+  const sway = fr >= 0 ? (fr ? -1 : 1) : Math.round(Math.sin(performance.now() / 300));
+  const tx = face > 0 ? x - 11 : x + 5, ty = yb - 1 + sway;
+  Q(tx - 1, ty - 1, 8, 7, OL); R(tx, ty, 6, 5, C(FUR)); R(tx + 1, ty, 1, 5, C(LEG)); R(tx + 4, ty, 1, 5, C(LEG));
+  if (back) weapon();
+  // 外框：腿、身體、頭、耳朵；背心、護肩、頭盔比較大，外框也跟著大
+  Q(x - 5, yl + 4, 5, lh[0] + 2, OL); Q(x, yl + 4, 5, lh[1] + 2, OL);
+  Q(x - 6, yb - 3, 13, 9, OL); Q(x - 5, yb - 11, 11, 9, OL); Q(x - 5, yb - 13, 4, 3, OL); Q(x + 2, yb - 13, 4, 3, OL);
+  if (G.vest) Q(x - 7, yb - 3, 15, 9, OL);
+  if (G.pads) { Q(x - 8, yb - 4, 4, 5, OL); Q(x + 5, yb - 4, 4, 5, OL); }
+  if (G.helm) Q(x - 6, yb - 13, 13, 6, OL);
+  R(x - 4, yl + 5, 3, lh[0], C(LEG)); R(x + 1, yl + 5, 3, lh[1], C(LEG));            // 腿
+  R(x - 5, yb - 2, 11, 7, C(FUR)); R(x - 2, yb - 1, 5, 5, C(BELLY));                  // 身體、肚子
+  if (G.rag) {                                                                        // 破布衣服：下擺破破爛爛、有補丁
+    R(x - 5, yb - 2, 11, 5, C(G.rag)); R(x - 4, yb + 3, 2, 1, C(G.rag)); R(x + 1, yb + 3, 3, 1, C(G.rag));
+    R(x - 2, yb - 1, 1, 1, C('#6a4e30')); R(x + 2, yb + 1, 1, 1, C('#6a4e30'));
   }
-  // 身體：一排一排畫成上圓下平的果凍形狀（每排先畫外框、再畫裡面）
-  for (let r = 0; r < h; r++) {
-    const tt = (r + .5) / h, hw = Math.max(1, Math.round(w / 2 * Math.sqrt(Math.max(0, 1 - Math.pow(1 - tt * 1.15, 2)))));
-    ctx.fillStyle = S.dark; ctx.fillRect(x - hw - 1, top + r, hw * 2 + 2, 1);
-    ctx.fillStyle = fl ? '#fff' : S.col; ctx.fillRect(x - hw, top + r, hw * 2, 1);
+  if (G.vest) {                                                                       // 背心；有防彈板的再加一塊板子和兩個彈匣袋
+    R(x - 6, yb - 2, 13, 7, C(G.vest)); R(x - 6, yb - 2, 13, 1, C(G.plate || G.vest));
+    if (G.plate) { R(x - 4, yb, 9, 4, C(G.plate)); if (!F) { R(x - 3, yb + 1, 2, 2, 'rgba(0,0,0,.25)'); R(x + 2, yb + 1, 2, 2, 'rgba(0,0,0,.25)'); } }
+    if (!F) R(x - 6, yb + 4, 13, 1, 'rgba(0,0,0,.35)');
   }
-  ctx.fillStyle = S.dark; ctx.fillRect(x - (w >> 1), bottom, w, 1);                 // 底部外框
-  if (!fl) {
-    ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.fillRect(x - (w >> 2) - 1, top + 2, 2, 2); ctx.fillRect(x - (w >> 2) + 1, top + 1, 2, 1);   // 反光
-    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(x - (w >> 1) + 1, bottom - 2, w - 2, 2);                                                // 底部比較暗
-    // 發光的核心（只是外觀）：一閃一閃
-    const cy = top + Math.round(h * .6), pulse = .7 + Math.sin(t * 5 + e.x) * .3;
-    ctx.globalAlpha = pulse * .5; ctx.fillStyle = S.core; ctx.fillRect(x - 2, cy - 2, 5, 5);
-    ctx.globalAlpha = 1; ctx.fillRect(x - 1, cy - 1, 3, 3); ctx.fillStyle = '#ffffff'; ctx.fillRect(x, cy - 1, 1, 1);
-    if (swell > 0) {                                          // 前搖的預警：核心越來越亮、整隻閃白光
-      ctx.globalAlpha = swell * .7; ctx.fillStyle = '#fff4fc'; ctx.fillRect(x - 3, cy - 3, 7, 7);
-      if ((t * 12 | 0) % 2) { ctx.globalAlpha = swell * .35; ctx.fillRect(x - (w >> 1), top, w, h); }
-      ctx.globalAlpha = 1;
-    }
+  if (G.pads) { R(x - 7, yb - 3, 3, 4, C(G.plate)); R(x + 5, yb - 3, 3, 4, C(G.plate)); }   // 護肩
+  // 頭：灰毛、黑色眼罩、白色口鼻、圓耳朵
+  R(x - 4, yb - 10, 9, 7, C(FUR)); R(x - 4, yb - 10, 9, 1, C(LIGHT));
+  R(x - 4, yb - 12, 2, 2, C(FUR)); R(x + 3, yb - 12, 2, 2, C(FUR));
+  R(x - 4, yb - 8, 9, 2, C('#26262c'));
+  const mx = face > 0 ? x + 1 : x - 4;
+  R(mx, yb - 6, 4, 3, C(BELLY)); R(face > 0 ? mx + 3 : mx, yb - 6, 1, 1, C('#111'));   // 口鼻、鼻子
+  const ex = face > 0 ? 1 : -3;
+  R(x + ex, yb - 8, 1, 2, C('#f0f0f0')); R(x + ex + 2, yb - 8, 1, 2, C('#f0f0f0'));     // 眼睛（黑眼罩裡的白點）
+  if (G.band) { R(x - 4, yb - 10, 9, 2, C(G.band)); R(face > 0 ? x - 6 : x + 5, yb - 9, 2, 1, C(G.band)); R(face > 0 ? x - 7 : x + 6, yb - 8, 2, 1, C(G.band)); }   // 紅頭巾＋飄在腦後的布條
+  if (G.cap) { R(x - 4, yb - 11, 9, 3, C(G.cap)); R(face > 0 ? x + 3 : x - 6, yb - 9, 4, 1, C(G.cap)); if (!F) R(x - 4, yb - 11, 9, 1, 'rgba(255,255,255,.15)'); }   // 鴨舌帽（帽簷朝前）
+  if (G.helm) {
+    R(x - 5, yb - 12, 11, 4, C(G.helm)); R(x - 6, yb - 9, 13, 1, C(G.helm)); if (!F) R(x - 5, yb - 12, 11, 1, 'rgba(255,255,255,.18)');
+    for (const ox of [x - 5, x + 2]) { Q(ox, yb - 16, 4, 5, OL); R(ox + 1, yb - 15, 2, 3, C(FUR)); R(ox + 1, yb - 15, 2, 1, C(BELLY)); }   // 耳朵從頭盔兩側冒出來
+    Q(x - 1, yb - 13, 3, 1, OL);                                                      // 頭盔中間的稜線
+    if (G.visor && !F) { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * .55; R(x - 4, yb - 8, 9, 3, '#8ac8f0'); ctx.globalAlpha = ga; R(x - 4, yb - 8, 9, 1, '#c8ecff'); }   // 透明面罩
   }
-  // 眼睛：兩個小黑點，看向面對的方向
-  const ex = Math.cos(e.aim) > 0 ? 1 : -4, ey = top + Math.max(2, Math.round(h * .28));
-  ctx.fillStyle = '#10101a'; ctx.fillRect(x + ex, ey, 2, 2); ctx.fillRect(x + ex + 3, ey, 2, 2);
+  if (!back) weapon();
 }
 
 // ===== 主角（直立的小狐狸）和商人（直立的浣熊）=====
@@ -136,6 +154,9 @@ const GUN_SPR = {
     P(0, 1, 4, 3, '#7a4e28'); P(0, 1, 4, 1, '#94633a');
     P(4, 0, 4, 3, '#3a3e45'); P(4, 0, 4, 1, '#5a606a'); P(4, 3, 2, 2, '#6a4220');
     P(8, 0, 7, 1, '#3a3e45'); P(8, 1, 7, 1, '#2a2d32'); } },
+  saber: { w: 14, h: 5, ax: 1, ay: 3, draw: P => {             // 軍刀（第 249 項：軍刀浣熊拿的）：木頭握把、金色護手、微彎的刀身、亮亮的刀尖
+    P(0, 2, 3, 2, '#4a2e1a'); P(3, 1, 1, 4, '#c9a040'); P(2, 4, 2, 1, '#c9a040');
+    P(4, 1, 6, 1, '#d8dde4'); P(4, 2, 6, 1, '#9aa2ac'); P(10, 0, 3, 1, '#e8ecf0'); P(10, 1, 2, 1, '#9aa2ac'); P(13, 0, 1, 1, '#fff'); } },
   rifle: { w: 16, h: 7, ax: 6, ay: 5, fx: 11, fy: 3, draw: P => {   // 突擊步槍：槍托、綠灰色槍身、瞄具、彎彈匣
     P(0, 2, 4, 3, '#3a3e45'); P(0, 2, 4, 1, '#5a606a');
     P(4, 1, 7, 3, '#4a5040'); P(4, 1, 7, 1, '#6a7258'); P(11, 2, 5, 1, '#2a2d32');
@@ -244,7 +265,7 @@ function drawShield(e) {
   const ux = Math.cos(e.aim), uy = Math.sin(e.aim), cx = e.x + ux * 8, cy = e.y - 2 + uy * 8, crack = e.armor < e.T.armor / 2;
   for (let t = -7; t <= 7; t++) {
     const x = Math.round(cx - uy * t), y = Math.round(cy + ux * t);
-    ctx.fillStyle = Math.abs(t) === 7 ? '#e8fff4' : 'rgba(120,240,200,.6)'; ctx.fillRect(x, y, 2, 2);   // 綠色的晶體盾
+    ctx.fillStyle = Math.abs(t) === 7 ? '#e8f8ff' : 'rgba(140,210,240,.55)'; ctx.fillRect(x, y, 2, 2);   // 透明的防暴盾（第 249 項：從綠色晶體盾改成淡藍色）
     if (crack && (t === -2 || t === 3)) { ctx.fillStyle = '#e8f4ff'; ctx.fillRect(x + Math.round(ux), y + Math.round(uy), 1, 1); }
   }
 }
@@ -1421,7 +1442,7 @@ function draw() {
   // 站在建築「前面」（南邊）的角色、怪物、地上的道具：頭會伸進建築最下面那一排，要重畫在屋頂上面，不然會被屋頂蓋住
   if (!inBase) drawLampsOverRoof(lampsInFrontOfRoof(), [p, ...seen], () => {   // 第 200 項：建築下緣的路燈蓋在屋頂上面
     for (const d of R.drops || []) if (inFrontOfRoof(d, 12)) drawDrop(d);
-    for (const e of seen) if (inFrontOfRoof(e, MON[e.type].h + 8)) drawEnemy(e);
+    for (const e of seen) if (inFrontOfRoof(e, RACC[e.type].tall + 2)) drawEnemy(e);
     if (inFrontOfRoof(p, 20)) drawPlayer(p);
   });
   ctx.restore();
@@ -1505,7 +1526,7 @@ function underLamp(e) {
   if ((M.workLights || []).some(l => Math.hypot(l.x - e.x, l.y - e.y) < LAMP_R + 16)) return true;   // 第 173 項：檢查哨的照明燈下也看得到
   return M.lamps.some(l => Math.abs(l.x - e.x) < LAMP_R && Math.abs(l.y - e.y) < LAMP_R && Math.hypot(l.x - e.x, l.y - e.y) < LAMP_R && lampLevel(l) > .5);   // 不亮的、閃到暗的那一下：照不到
 }
-// 畫一隻怪物：身體、晶體盾、血條、護甲條、發現玩家時的驚嘆號
+// 畫一隻敵人：浣熊本體、防暴盾、血條、護甲條、發現玩家時的驚嘆號
 function drawEnemy(e) {
   drawMonster(e);
   if (e.type === 'riot' && e.armor > 0) drawShield(e);

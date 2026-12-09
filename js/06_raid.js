@@ -462,7 +462,7 @@ function damageEnemy(e, d, b) {
   if (e.state === 'patrol') { e.state = 'chase'; e.lastX = player.x; e.lastY = player.y; e.lostT = 0; }
   // 打中怪物：噴出和身體同顏色的黏液，地上留下黏液痕跡
   for (let i = 0; i < 3; i++) R.particles.push({ x: e.x, y: e.y - 3, vx: b.vx * .1 + rr(-30, 30), vy: b.vy * .1 + rr(-30, 30), life: .3, col: e.T.body, s: 2 });
-  if (Math.random() < .6) { R.decals.push({ x: e.x + rr(-6, 6), y: e.y + rr(-4, 6), c: MON[e.type] ? MON[e.type].dark : null }); if (R.decals.length > 500) R.decals.shift(); }
+  if (Math.random() < .6) { R.decals.push({ x: e.x + rr(-6, 6), y: e.y + rr(-4, 6), c: RACC[e.type] ? RACC[e.type].dark : null }); if (R.decals.length > 500) R.decals.shift(); }
   if (e.hp <= 0) killEnemy(e);
 }
 function killEnemy(e) {
