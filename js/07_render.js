@@ -58,13 +58,13 @@ function drawHuman(x, y, body, head, aim, flash, gunLen = 9, o = {}) {
 // ===== 敵人：武裝浣熊（第 249 項：原本的凝膠怪物全部改成浣熊；身形和商人浣熊一樣，越強的身上裝備越完整）=====
 // weapon：手上拿的東西（GUN_SPR 的小圖）
 // band 紅頭巾、rag 破布衣服、cap 鴨舌帽、vest 背心、plate 防彈板、helm 頭盔（耳朵從頭盔兩側的洞冒出來）、visor 透明面罩、pads 護肩
-// scale：體型放大（重裝浣熊比較大隻）；tall：從腳往上多高（血條、屋頂遮擋用）；dark：被打中時地上痕跡的顏色（暫時沿用原本的）
+// scale：體型放大（重裝浣熊比較大隻）；tall：從腳往上多高（血條、屋頂遮擋用）
 const RACC = {
-  dog:     { weapon: 'saber',    band: '#c83a2a', tall: 20, dark: '#4a6a10' },                                                   // 軍刀浣熊
-  spitlow: { weapon: 'pistol_b', rag: '#8a6a44', tall: 20, dark: '#5a2a6a' },                                                    // 小混混浣熊
-  raider:  { weapon: 'pistol',   cap: '#4a5a3a', vest: '#5a6248', tall: 21, dark: '#3a1a5a' },                                   // 手槍浣熊
-  riot:    { weapon: 'shotgun',  helm: '#1e2a44', visor: true, vest: '#2a3450', plate: '#3e4a68', tall: 23, dark: '#0e4a26' },   // 鎮暴浣熊（盾牌另外畫：drawShield）
-  heavy:   { weapon: 'shotgun',  helm: '#3a4430', vest: '#4a5438', plate: '#5e6a46', pads: true, scale: 1.25, tall: 28, dark: '#122a5a' },   // 重裝浣熊
+  dog:     { weapon: 'saber',    band: '#c83a2a', tall: 20 },                                                   // 軍刀浣熊
+  spitlow: { weapon: 'pistol_b', rag: '#8a6a44', tall: 20 },                                                    // 小混混浣熊
+  raider:  { weapon: 'pistol',   cap: '#4a5a3a', vest: '#5a6248', tall: 21 },                                   // 手槍浣熊
+  riot:    { weapon: 'shotgun',  helm: '#1e2a44', visor: true, vest: '#2a3450', plate: '#3e4a68', tall: 23 },   // 鎮暴浣熊（盾牌另外畫：drawShield）
+  heavy:   { weapon: 'shotgun',  helm: '#3a4430', vest: '#4a5438', plate: '#5e6a46', pads: true, scale: 1.25, tall: 28 },   // 重裝浣熊
 };
 const monTop = e => Math.round(e.y) + 6 - RACC[e.type].tall;   // 敵人頭頂的 y（血條畫在這上面）
 function drawMonster(e) {
@@ -1701,7 +1701,11 @@ function drawFx() {
     ctx.strokeStyle = grad(1); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(b.x, b.y); ctx.stroke();      // 火光本體
     ctx.restore();
   }
-  for (const q of R.particles) { ctx.fillStyle = q.col; ctx.fillRect(Math.round(q.x), Math.round(q.y), q.s, q.s); }
+  for (const q of R.particles) {   // life0：會慢慢變淡的粒子（灰塵，第 252 項）
+    if (q.life0) ctx.globalAlpha = Math.max(0, q.life / q.life0) * .85;
+    ctx.fillStyle = q.col; ctx.fillRect(Math.round(q.x), Math.round(q.y), q.s, q.s);
+    if (q.life0) ctx.globalAlpha = 1;
+  }
   ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center';
   for (const f of R.floats) {            // 飄字（經驗值、滑倒）
     ctx.globalAlpha = Math.min(1, f.t * 2); ctx.fillStyle = '#000'; ctx.fillText(f.text, Math.round(f.x) + 1, Math.round(f.y) + 1);

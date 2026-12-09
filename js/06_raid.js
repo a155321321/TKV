@@ -433,6 +433,15 @@ function damagePlayer(d, fx, fy) {
   for (let i = 0; i < 4; i++) R.particles.push({ x: player.x, y: player.y, vx: rr(-40, 40), vy: rr(-40, 40), life: .3, col: '#a01818', s: 2 });
   if (player.hp <= 0) endRaid(false, '你被擊倒了');
 }
+// 灰塵（第 252 項：浣熊被打中、倒下時拍出來的）：灰色的小塊，飛出去後越飛越慢、慢慢變淡消失
+//   (x, y) 從哪裡出來、n 幾塊、a 往哪個方向、spread 左右散開多少（Math.PI＝四面八方）、v0～v1 速度、t0～t1 存在幾秒
+const DUST_COL = ['#c8c4ba', '#aaa69c', '#8e8a82', '#dcd8ce'], DUST_MARK = '#7c786e';
+function dustPuff(x, y, n, a, spread, v0, v1, t0 = .35, t1 = .6) {
+  for (let i = 0; i < n; i++) {
+    const d = a + rr(-spread, spread), sp = rr(v0, v1), life = rr(t0, t1);
+    R.particles.push({ x: x + rr(-2, 2), y: y + rr(-2, 2), vx: Math.cos(d) * sp, vy: Math.sin(d) * sp - 12, life, life0: life, drag: 5, col: DUST_COL[rnd(DUST_COL.length)], s: 2 + rnd(2) });
+  }
+}
 function damageEnemy(e, d, b) {
   // 爆擊：這顆子彈開槍時，準心就在這個敵人身上 → 傷害 ×1.2，跳出橘色數字
   const crit = b && b.crit === e;
@@ -460,9 +469,10 @@ function damageEnemy(e, d, b) {
   }
   e.hp -= d; e.flash = .08;
   if (e.state === 'patrol') { e.state = 'chase'; e.lastX = player.x; e.lastY = player.y; e.lostT = 0; }
-  // 打中怪物：噴出和身體同顏色的黏液，地上留下黏液痕跡
-  for (let i = 0; i < 3; i++) R.particles.push({ x: e.x, y: e.y - 3, vx: b.vx * .1 + rr(-30, 30), vy: b.vy * .1 + rr(-30, 30), life: .3, col: e.T.body, s: 2 });
-  if (Math.random() < .6) { R.decals.push({ x: e.x + rr(-6, 6), y: e.y + rr(-4, 6), c: RACC[e.type] ? RACC[e.type].dark : null }); if (R.decals.length > 500) R.decals.shift(); }
+  // 第 252 項：打中浣熊 → 身上拍出一團灰塵，順著子彈的方向往浣熊背後飛散；地上留下淡淡的灰塵痕跡（也在背後）
+  const ha = Math.atan2(b.vy || 0, b.vx || 1);
+  dustPuff(e.x, e.y - 4, 6, ha, .6, 50, 120);
+  if (Math.random() < .6) { const k = rr(4, 10); R.decals.push({ x: e.x + Math.cos(ha) * k + rr(-2, 2), y: e.y + 2 + Math.sin(ha) * k * .6 + rr(-2, 2), c: DUST_MARK }); if (R.decals.length > 500) R.decals.shift(); }
   if (e.hp <= 0) killEnemy(e);
 }
 function killEnemy(e) {
@@ -483,7 +493,7 @@ function killEnemy(e) {
   // 怪物吞下去的金幣：大隻的比較多
   const coins = RW.coin;
   if (coins && Math.random() < coins[0]) addItem(items, makeItem('coin', ri(coins[1], coins[2])));
-  for (let k = 0; k < 10; k++) R.particles.push({ x: e.x, y: e.y - 3, vx: rr(-70, 70), vy: rr(-70, 40), life: rr(.2, .45), col: k % 3 ? e.T.body : '#e8fcff', s: 2 });   // 碎掉的噴濺
+  dustPuff(e.x, e.y - 3, 12, 0, Math.PI, 25, 85, .5, .9);   // 第 252 項：倒下時揚起一大團灰塵（往四面八方）
   if (items.length) (e.fl ? e.fl.up.containers : M.containers).push({ kind: 'body', name: '浣熊垃圾桶', x: e.x, y: e.y + 2, items, found: 0, revealT: 0, opened: false, col: e.T.body, big: e.type === 'heavy', dir: Math.random() < .5 ? 1 : -1 });
 }
 
@@ -955,7 +965,7 @@ function update(dt) {
   updateBullets(dt);
   FLOOR = null;                                              // 投擲物、爆炸都在地面
   if (state !== 'raid') return;
-  for (const q of R.particles) { q.x += q.vx * dt; q.y += q.vy * dt; q.life -= dt; }
+  for (const q of R.particles) { if (q.drag) { const k = Math.exp(-q.drag * dt); q.vx *= k; q.vy *= k; } q.x += q.vx * dt; q.y += q.vy * dt; q.life -= dt; }   // drag：灰塵越飛越慢
   R.particles = R.particles.filter(q => q.life > 0);
   R.shake = Math.max(0, R.shake - dt * 12);
   R.hurt = Math.max(0, R.hurt - dt * 2.5);
@@ -1166,7 +1176,7 @@ function updateDown(dt) {
     const s = Math.min(7 - D.moved, 26 * wdt); D.moved += s;
     withFloor(p.fl, () => moveEnt(p, Math.cos(D.dir) * s, Math.sin(D.dir) * s));
   }
-  for (const q of R.particles) { q.x += q.vx * wdt; q.y += q.vy * wdt; q.life -= wdt; }
+  for (const q of R.particles) { if (q.drag) { const k = Math.exp(-q.drag * wdt); q.vx *= k; q.vy *= k; } q.x += q.vx * wdt; q.y += q.vy * wdt; q.life -= wdt; }
   R.particles = R.particles.filter(q => q.life > 0);
   for (const f of R.floats) { f.t -= wdt; f.y -= 12 * wdt; }
   R.floats = R.floats.filter(f => f.t > 0);
