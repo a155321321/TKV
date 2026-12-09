@@ -471,7 +471,7 @@ function killEnemy(e) {
   const RW = ENEMY_REWARDS[e.type] || {};                    // 第 3 步：經驗值、掉落、金幣改成讀 02_data.js 的 ENEMY_REWARDS
   addXP(RW.xp, e.x, e.y);
   questOnKill(e);                                            // 擊殺型任務的進度（03b_quests.js）
-  // 怪物碎掉後留下一攤黏液／晶體殘骸，可以搜：被牠吞下去的東西（怪物不會掉槍；第 248 項起不掉晶核碎片）；什麼都沒掉就不留殘骸
+  // 第 251 項：浣熊倒下的地方留下一個翻倒的垃圾桶，可以搜：牠身上的東西（不會掉槍；第 248 項起不掉晶核碎片）；什麼都沒掉就不留
   const items = [];
   for (const d of RW.drops || []) {                         // 依序判斷每一筆掉落
     if (d.p !== undefined && !(Math.random() < d.p)) continue;
@@ -484,7 +484,7 @@ function killEnemy(e) {
   const coins = RW.coin;
   if (coins && Math.random() < coins[0]) addItem(items, makeItem('coin', ri(coins[1], coins[2])));
   for (let k = 0; k < 10; k++) R.particles.push({ x: e.x, y: e.y - 3, vx: rr(-70, 70), vy: rr(-70, 40), life: rr(.2, .45), col: k % 3 ? e.T.body : '#e8fcff', s: 2 });   // 碎掉的噴濺
-  if (items.length) (e.fl ? e.fl.up.containers : M.containers).push({ kind: 'body', name: `${e.T.name}的殘骸`, x: e.x, y: e.y + 2, items, found: 0, revealT: 0, opened: false, col: e.T.body, big: e.type === 'heavy' });
+  if (items.length) (e.fl ? e.fl.up.containers : M.containers).push({ kind: 'body', name: '浣熊垃圾桶', x: e.x, y: e.y + 2, items, found: 0, revealT: 0, opened: false, col: e.T.body, big: e.type === 'heavy', dir: Math.random() < .5 ? 1 : -1 });
 }
 
 function pickPatrol(e) {

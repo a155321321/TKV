@@ -438,12 +438,7 @@ function drawContainer(c, hi) {
   else if (c.kind === 'crate') { ctx.fillStyle = '#2a1c10'; ctx.fillRect(x - 6, y - 6, 12, 10); ctx.fillStyle = '#8a6236'; ctx.fillRect(x - 5, y - 5, 10, 8); ctx.fillStyle = '#6b4826'; ctx.fillRect(x - 5, y - 2, 10, 1); ctx.fillRect(x - 1, y - 5, 2, 8); }
   else if (c.kind === 'cabinet') { ctx.fillStyle = '#1a1f26'; ctx.fillRect(x - 5, y - 9, 10, 13); ctx.fillStyle = '#56657a'; ctx.fillRect(x - 4, y - 8, 8, 11); ctx.fillStyle = '#3d4858'; ctx.fillRect(x - 4, y - 3, 8, 1); ctx.fillStyle = '#c9c9c9'; ctx.fillRect(x + 2, y - 6, 1, 2); ctx.fillRect(x + 2, y - 1, 1, 2); }
   else if (c.kind === 'safe') { ctx.fillStyle = '#111'; ctx.fillRect(x - 6, y - 7, 12, 11); ctx.fillStyle = '#4a4a4a'; ctx.fillRect(x - 5, y - 6, 10, 9); ctx.fillStyle = '#e0b040'; ctx.fillRect(x - 1, y - 3, 2, 2); }
-  else if (c.kind === 'body') {   // 怪物的殘骸：一攤半透明黏液＋幾顆亮晶晶的碎片
-    const s = c.big ? 1.4 : 1;
-    ctx.globalAlpha *= .75; ctx.fillStyle = c.col; ctx.beginPath(); ctx.ellipse(x, y, 8 * s, 4 * s, 0, 0, 7); ctx.fill();
-    ctx.globalAlpha = empty ? .45 : 1; ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(x - 4, y - 2, 3, 1);
-    ctx.fillStyle = '#e8fcff'; ctx.fillRect(x + 2, y - 1, 2, 2); ctx.fillRect(x - 2, y + 1, 1, 1);
-  }
+  else if (c.kind === 'body') drawTippedBin(c, x, y, empty);   // 第 251 項：浣熊的掉落物＝翻倒的垃圾桶
   else if (c.kind === 'shelf') { ctx.fillStyle = '#2a1c10'; ctx.fillRect(x - 5, y - 5, 10, 8); ctx.fillStyle = '#b08a50'; ctx.fillRect(x - 4, y - 4, 8, 6); ctx.fillStyle = '#8a6a3a'; ctx.fillRect(x - 4, y - 2, 8, 1); }
   else if (c.kind === 'register') { ctx.fillStyle = '#111'; ctx.fillRect(x - 5, y - 6, 10, 9); ctx.fillStyle = '#3a3f44'; ctx.fillRect(x - 4, y - 5, 8, 7); ctx.fillStyle = '#e0c050'; ctx.fillRect(x - 3, y - 1, 6, 2); }
   else if (c.kind === 'desk') { ctx.fillStyle = '#2a1c10'; ctx.fillRect(x - 5, y - 4, 10, 7); ctx.fillStyle = '#7f6242'; ctx.fillRect(x - 4, y - 3, 8, 5); ctx.fillStyle = '#c9c9c9'; ctx.fillRect(x - 1, y - 1, 2, 1); }
@@ -458,7 +453,34 @@ function drawContainer(c, hi) {
   else if (c.kind === 'supply') { ctx.fillStyle = '#121a10'; ctx.fillRect(x - 7, y - 6, 14, 10); ctx.fillStyle = '#4a6a3a'; ctx.fillRect(x - 6, y - 5, 12, 8); ctx.fillStyle = '#e8e0c0'; ctx.fillRect(x - 1, y - 4, 2, 6); ctx.fillRect(x - 3, y - 2, 6, 2); }
   else { ctx.fillStyle = '#3b3a2a'; ctx.fillRect(x - 4, y - 4, 8, 7); ctx.fillStyle = '#6d6a48'; ctx.fillRect(x - 3, y - 3, 6, 5); }
   ctx.globalAlpha = 1;
-  if (hi && (performance.now() / 250 | 0) % 2) { ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 1; ctx.strokeRect(x - 8.5, y - 10.5, 17, 16); }
+  if (hi && (performance.now() / 250 | 0) % 2) {
+    ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 1;
+    if (c.kind === 'body') { const s = c.big ? 1.3 : 1; ctx.strokeRect(Math.round(x - 14 * s) - .5, Math.round(y - 8 * s) - .5, Math.round(28 * s) + 1, Math.round(13 * s) + 1); }   // 垃圾桶躺著，比較寬
+    else ctx.strokeRect(x - 8.5, y - 10.5, 17, 16);
+  }
+}
+// 翻倒的垃圾桶（第 251 項：浣熊死掉後留下的掉落物）：綠色圓筒垃圾桶橫躺在地上，開口那邊灑出垃圾（紙團、鋁罐、香蕉皮），蓋子滾到另一邊
+// c.dir：開口朝右（1）或朝左（-1）；c.big：重裝浣熊的比較大；搜空了垃圾就不見了（只剩空桶）
+function drawTippedBin(c, x, y, empty) {
+  const f = c.dir || 1, s = c.big ? 1.3 : 1;
+  if (s !== 1) { ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.translate(-x, -y); }
+  const P = (dx, dy, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(f > 0 ? x + dx : x - dx - w, y + dy, w, h); };   // 朝左時左右翻過來畫
+  P(-12, 3, 25, 2, 'rgba(0,0,0,.3)');                                            // 影子
+  P(-13, -2, 4, 5, '#1e2e1e'); P(-12, -1, 2, 3, '#4a6a4a'); P(-12, -1, 2, 1, '#6a8a6a');   // 滾到後面的蓋子（側面）
+  P(-8, -5, 14, 9, '#1e2e1e');                                                   // 桶身外框
+  P(-7, -4, 12, 7, '#3a5a3a'); P(-7, -4, 12, 1, '#4e7a4e');                      // 桶身＋上面的亮邊
+  P(-4, -4, 1, 7, '#2e4a2e'); P(-1, -4, 1, 7, '#2e4a2e'); P(-7, 2, 12, 1, '#2e4a2e');   // 桶身的凹槽、底下比較暗
+  P(-8, -4, 1, 7, '#2e4a2e');                                                    // 桶底
+  P(4, -6, 3, 11, '#1e2e1e'); P(5, -5, 2, 9, '#4a6a4a'); P(5, -5, 2, 1, '#6a8a6a');   // 開口的邊緣
+  P(5, -4, 1, 7, '#141414');                                                     // 桶子裡面（暗暗的）
+  if (!empty) {                                                                  // 灑出來的垃圾
+    P(7, 0, 5, 2, '#4a4030');                                                    // 地上的髒汙
+    P(8, -2, 3, 2, '#e8e4d8'); P(8, -2, 1, 1, '#ffffff');                        // 紙團
+    P(11, 1, 2, 2, '#c8c0a8');                                                   // 揉爛的紙
+    P(9, 2, 2, 2, '#c83a2a'); P(9, 2, 1, 1, '#d8d8d8');                          // 鋁罐
+    P(12, -2, 3, 1, '#e8d040'); P(14, -1, 1, 1, '#6a5a10');                      // 香蕉皮
+  }
+  if (s !== 1) ctx.restore();
 }
 
 // ---- 視野（像 Among Us）----
