@@ -433,15 +433,16 @@ function damagePlayer(d, fx, fy) {
   for (let i = 0; i < 4; i++) R.particles.push({ x: player.x, y: player.y, vx: rr(-40, 40), vy: rr(-40, 40), life: .3, col: '#a01818', s: 2 });
   if (player.hp <= 0) endRaid(false, '你被擊倒了');
 }
-// 碎片特效（第 252 項，第 253 項改名、加快）：浣熊被打中、倒下時拍出來的灰色小塊，飛出去後越飛越慢
-//   剛飛出來時比較亮，慢慢變回灰色、變淡，消失前還保有一半的亮度（畫法在 07_render.js 的 drawFx）
+// 碎片特效（第 252 項，第 253 項改名、加快，第 254 項等速）：浣熊被打中時拍出來的灰色小塊
+//   第 254 項：飛出去速度不變（不會越飛越慢，打擊感比較好），0.25 秒就消失
+//   剛飛出來時偏黃、比較亮、有小光暈，慢慢變回灰色、變淡，消失前還保有一半的亮度（畫法在 07_render.js 的 drawFx）
 //   (x, y) 從哪裡出來、n 幾塊、a 往哪個方向、spread 左右散開多少（Math.PI＝四面八方）、v0～v1 速度、t0～t1 存在幾秒
-//   第 253 項：速度 ×1.8、阻力 5→6 → 飛得更快，飛行距離 ×1.5
+//   glow：要不要偏黃發光；drag：越飛越慢的程度（0＝等速）
 const DEBRIS_COL = ['#c8c4ba', '#aaa69c', '#8e8a82', '#dcd8ce'], DEBRIS_MARK = '#7c786e';
-function debrisPuff(x, y, n, a, spread, v0, v1, t0 = .35, t1 = .6) {
+function debrisPuff(x, y, n, a, spread, v0, v1, t0, t1, glow = true, drag = 0) {
   for (let i = 0; i < n; i++) {
     const d = a + rr(-spread, spread), sp = rr(v0, v1), life = rr(t0, t1);
-    R.particles.push({ x: x + rr(-2, 2), y: y + rr(-2, 2), vx: Math.cos(d) * sp, vy: Math.sin(d) * sp - 12, life, life0: life, drag: 6, glow: true, col: DEBRIS_COL[rnd(DEBRIS_COL.length)], s: 2 + rnd(2) });
+    R.particles.push({ x: x + rr(-2, 2), y: y + rr(-2, 2), vx: Math.cos(d) * sp, vy: Math.sin(d) * sp - 12, life, life0: life, drag, glow, col: DEBRIS_COL[rnd(DEBRIS_COL.length)], s: 2 + rnd(2) });
   }
 }
 function damageEnemy(e, d, b) {
@@ -473,7 +474,7 @@ function damageEnemy(e, d, b) {
   if (e.state === 'patrol') { e.state = 'chase'; e.lastX = player.x; e.lastY = player.y; e.lostT = 0; }
   // 第 252 項：打中浣熊 → 身上拍出一團碎片特效，順著子彈的方向往浣熊背後飛散；地上留下淡淡的痕跡（也在背後）
   const ha = Math.atan2(b.vy || 0, b.vx || 1);
-  debrisPuff(e.x, e.y - 4, 6, ha, .6, 90, 216);
+  debrisPuff(e.x, e.y - 4, 6, ha, .6, 60, 144, .25, .25);   // 等速飛 0.25 秒，飛的距離和第 253 項差不多
   if (Math.random() < .6) { const k = rr(4, 10); R.decals.push({ x: e.x + Math.cos(ha) * k + rr(-2, 2), y: e.y + 2 + Math.sin(ha) * k * .6 + rr(-2, 2), c: DEBRIS_MARK }); if (R.decals.length > 500) R.decals.shift(); }
   if (e.hp <= 0) killEnemy(e);
 }
@@ -495,7 +496,7 @@ function killEnemy(e) {
   // 怪物吞下去的金幣：大隻的比較多
   const coins = RW.coin;
   if (coins && Math.random() < coins[0]) addItem(items, makeItem('coin', ri(coins[1], coins[2])));
-  debrisPuff(e.x, e.y - 3, 12, 0, Math.PI, 45, 153, .5, .9);   // 第 252 項：倒下時揚起一大團碎片特效（往四面八方）
+  debrisPuff(e.x, e.y - 3, 12, 0, Math.PI, 25, 85, .5, .9, false, 5);   // 倒下時揚起一大團灰塵（往四面八方）；第 254 項：恢復第 252 項的灰塵（不發光、不偏黃、越飛越慢）
   if (items.length) (e.fl ? e.fl.up.containers : M.containers).push({ kind: 'body', name: '浣熊垃圾桶', x: e.x, y: e.y + 2, items, found: 0, revealT: 0, opened: false, col: e.T.body, big: e.type === 'heavy', dir: Math.random() < .5 ? 1 : -1 });
 }
 
