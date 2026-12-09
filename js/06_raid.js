@@ -471,7 +471,7 @@ function killEnemy(e) {
   const RW = ENEMY_REWARDS[e.type] || {};                    // 第 3 步：經驗值、掉落、金幣改成讀 02_data.js 的 ENEMY_REWARDS
   addXP(RW.xp, e.x, e.y);
   questOnKill(e);                                            // 擊殺型任務的進度（03b_quests.js）
-  // 怪物碎掉後留下一攤黏液／晶體殘骸，可以搜：晶核碎片＋被牠吞下去的東西（怪物不會掉槍）
+  // 怪物碎掉後留下一攤黏液／晶體殘骸，可以搜：被牠吞下去的東西（怪物不會掉槍；第 248 項起不掉晶核碎片）；什麼都沒掉就不留殘骸
   const items = [];
   for (const d of RW.drops || []) {                         // 依序判斷每一筆掉落
     if (d.p !== undefined && !(Math.random() < d.p)) continue;

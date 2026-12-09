@@ -216,19 +216,19 @@ const ENEMY = {
 //     p 機率（沒寫＝一定掉）、id 物品、pick 從清單抽一種 [[物品, 權重], ...]、
 //     n 數量範圍 [最少, 最多]（沒寫＝1 個）、times 抽幾次 [最少, 最多]（沒寫＝1 次）
 //   coin：吞下去的金幣 [機率, 最少, 最多]（大隻的比較多）
-//   怪物不會掉槍。新增敵人時，在這裡加一筆同名的資料。
+//   怪物不會掉槍；第 248 項起也不再掉晶核碎片。新增敵人時，在這裡加一筆同名的資料。
 const ENEMY_REWARDS = {
   raider:  { xp: 25, coin: [.5, 3, 10],                     // 吐彈凝膠
-             drops: [{ id: 'shard', n: [1, 2] }, { p: .4, id: 'ammo_p', n: [6, 20] }, { p: .35, pick: [['can', 1], ['bandage', 1]] }, { p: .12, id: 'watch' }] },
+             drops: [{ p: .4, id: 'ammo_p', n: [6, 20] }, { p: .35, pick: [['can', 1], ['bandage', 1]] }, { p: .12, id: 'watch' }] },
   spitlow: { xp: 15, coin: [.3, 2, 6],                      // 小吐彈凝膠：掉得比較少、比較便宜
-             drops: [{ p: .7, id: 'shard' }, { p: .25, id: 'ammo_p', n: [4, 10] }, { p: .15, id: 'can' }] },
-  dog:     { xp: 15, coin: [.2, 3, 6],                      // 跳跳凝膠：40% 留下一顆碎片
-             drops: [{ p: .4, id: 'shard' }] },
+             drops: [{ p: .25, id: 'ammo_p', n: [4, 10] }, { p: .15, id: 'can' }] },
+  dog:     { xp: 15, coin: [.2, 3, 6],                      // 跳跳凝膠：第 248 項起不掉東西（只有金幣）
+             drops: [] },
   heavy:   { xp: 80, coin: [.7, 5, 15],                     // 巨型晶殼獸（20% 掉背包：中 7 成、大 3 成）
-             drops: [{ id: 'shard', n: [3, 5] }, { p: .4, id: 'ammo_r', n: [10, 25] }, { p: .5, id: 'medkit' }, { p: .3, id: 'drive' },
+             drops: [{ p: .4, id: 'ammo_r', n: [10, 25] }, { p: .5, id: 'medkit' }, { p: .3, id: 'drive' },
                      { p: .35, id: 'grenade', n: [1, 2] }, { p: .2, pick: [['bp_m', 7], ['bp_l', 3]] }] },
   riot:    { xp: 70, coin: [.8, 8, 15],                     // 晶盾獸：一定掉 1～2 件高價戰利品，20% 掉中背包
-             drops: [{ id: 'shard', n: [2, 3] }, { times: [1, 2], pick: [['watch', 45], ['drive', 35], ['gold', 20]] }, { p: .2, id: 'bp_m' }, { p: .3, id: 'medkit' }] },
+             drops: [{ times: [1, 2], pick: [['watch', 45], ['drive', 35], ['gold', 20]] }, { p: .2, id: 'bp_m' }, { p: .3, id: 'medkit' }] },
 };
 // 盾牌擋得到的範圍：鎮暴警察面向的前方 120 度（左右各 60 度）
 const SHIELD_HALF = 60 * Math.PI / 180;
