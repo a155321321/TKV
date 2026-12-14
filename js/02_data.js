@@ -314,6 +314,7 @@ const TASKS = [
   // 第 246 項：零件需求移到修復路燈前面（第 3 個任務）
   { id: 'parts', name: '零件需求', desc: '要修理發電機。交付機械零件和電池。', type: 'deliver', items: [['parts', 3], ['battery', 2]], reward: { money: 600 }, unlock: ['printer'] },
   // repairExtract（第 219 項）：用扳手修好 n 盞故障路燈（可以分好幾場累積），達成後再成功撤離一次；完成後小鎮的路燈變亮（見 06_raid.js 的 setupTownLamps）
+  // 待規劃（企劃 2026-12-14）：修復路燈之後可以加「設施零件」當獎勵（拿來蓋／升級避難所設施）。要給什麼零件還沒決定，目前 reward 先空著
   { id: 'fix_lamps', name: '修復路燈', desc: '背包裡帶著扳手到廢棄小鎮，在冒電光的故障路燈旁邊按住 E 修理。修好 5 盞，然後活著撤離。', type: 'repairExtract', n: 5, note: '小鎮的路燈變亮', reward: {} },
   { id: 'clear_dogs', name: '清除威脅', desc: '野外的軍刀浣熊越來越多。消滅 4 隻軍刀浣熊（任何地圖）。', type: 'kill', target: 'dog', n: 4, reward: { money: 500 }, unlock: ['lab'] },
   // visitExtract（第 221 項）：走進 places 列的每個地方（可以分好幾場，進度會留著），全部去過再成功撤離一次
