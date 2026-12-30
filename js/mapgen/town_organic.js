@@ -344,6 +344,20 @@ MG.organicTown = function (G, ) {
       const free = (x, y) => { if (!inMap(x, y, 1)) return false; const i = y * W + x, o = occ[i]; return get(x, y) === T_G && !furn[i] && o !== 1 && o !== 2 && o !== 3 && !doors.has(x + ',' + y) && !boxAt.has(x + ',' + y); };
       const soft = (x, y) => free(x, y) && (zone[y * W + x] === 1 || zone[y * W + x] === 2);   // 可以鋪成馬路的：人行道、草地（泥土小路、公園外圈不動）
       const notRoad = (x, y) => inMap(x, y, 1) && !isRoad(x, y);
+      // 第 260 項：石板、凸角上放著戶外的木箱時也要能鋪成馬路（以前看到箱子就整格不動，路中間會留下一塊石板）→ 先把箱子搬到最近的路邊空格（9 格內），附近都沒有空地時，箱子留在原地、只把地面鋪成馬路
+      const boxHere = (x, y) => boxAt.has(x + ',' + y) && get(x, y) === T_G && !furn[y * W + x] && ![1, 2, 3].includes(occ[y * W + x]) && !doors.has(x + ',' + y) && (zone[y * W + x] === 1 || zone[y * W + x] === 2);
+      const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      const moveBox = (x, y) => {
+        let best = null;
+        for (let b = -9; b <= 9; b++) for (let a = -9; a <= 9; a++) {
+          const X = x + a, Y = y + b, d = Math.abs(a) + Math.abs(b); if (best && d >= best[2]) continue;
+          if (soft(X, Y) && D4.filter(([p, q]) => isRoad(X + p, Y + q)).length < 2 && D4.some(([p, q]) => soft(X + p, Y + q))) best = [X, Y, d];   // 不放在凸角上
+        }
+        if (!best) return;
+        for (const c of containers) if (c.tx === x && c.ty === y) { c.tx = best[0]; c.ty = best[1]; c.x = c.tx * TILE + 8; c.y = c.ty * TILE + 9; }
+        boxAt.delete(x + ',' + y); boxAt.add(best[0] + ',' + best[1]);
+      };
+      const pave = (x, y) => { if (boxHere(x, y)) moveBox(x, y); toRoad(x, y); };
       const toRoad = (x, y) => { set(x, y, T_G); setZ(x, y, 0); };
       // 第 240 項：這一格路橫的、直的各有幾格連著（最多數到 3）→ 取比較小的＝這一格的路寬
       const narrowAt = (x, y) => {
@@ -351,6 +365,16 @@ MG.organicTown = function (G, ) {
         for (let a = x - 1; h < 3 && isRoad(a, y); a--) h++; for (let a = x + 1; h < 3 && isRoad(a, y); a++) h++;
         for (let b = y - 1; v < 3 && isRoad(x, b); b--) v++; for (let b = y + 1; v < 3 && isRoad(x, b); b++) v++;
         return Math.min(h, v);
+      };
+      // ③ 三面都是馬路的凸角
+      const trimSpurs = () => {
+        for (let pass = 0, n = 1; pass < 6 && n; pass++) {
+          n = 0;
+          for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
+            if (isRoad(x, y) || !(soft(x, y) || boxHere(x, y))) continue;
+            if (D4.filter(([a, b]) => isRoad(x + a, y + b)).length >= 3) { pave(x, y); n++; }
+          }
+        }
       };
       for (let round = 0; round < 2; round++) {               // 修掉凸角後可能露出新的斜角（反過來也是）→ 整套做兩輪
         // ① 路口的斜角補成直角：(cx, cy) 是轉角那一格，人行道在 (sx, sy) 那個方向
@@ -435,33 +459,28 @@ MG.organicTown = function (G, ) {
           const comp = [], st = [i0]; seen[i0] = 1; let ok = true;
           while (st.length) {
             const i = st.pop(), px = i % W, py = i / W | 0; comp.push(i);
-            if (comp.length > 9 || !soft(px, py)) ok = false;
+            if (comp.length > 9 || !(soft(px, py) || boxHere(px, py))) ok = false;
             for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
               const nx = px + a, ny = py + b, j = ny * W + nx;
               if (!inMap(nx, ny, 1)) { ok = false; continue; }
               if (!isRoad(nx, ny) && !seen[j]) { seen[j] = 1; st.push(j); }
             }
           }
-          if (ok) for (const i of comp) toRoad(i % W, i / W | 0);
+          if (ok) for (const i of comp) pave(i % W, i / W | 0);
         }
-        // ③ 三面都是馬路的凸角
-        for (let pass = 0, n = 1; pass < 6 && n; pass++) {
-          n = 0;
-          for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
-            if (isRoad(x, y) || !soft(x, y)) continue;
-            if ([[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => isRoad(x + a, y + b)).length >= 3) { toRoad(x, y); n++; }
-          }
-        }
+        trimSpurs();                                          // ③ 三面都是馬路的凸角
       }
       // ④ 第 240 項：最後檢查路寬——直的一段路只剩 1 格寬（兩旁都不是路），而且接著的路是 2 格以上 → 往寬路多出來的那一邊補 1 格，和前後的路一樣寬
       for (const [ax, ay, nx, ny] of [[1, 0, 0, 1], [0, 1, 1, 0]]) for (let y = 3; y < H - 3; y++) for (let x = 3; x < W - 3; x++) {
         const one = a => { const X = x + ax * a, Y = y + ay * a; return isRoad(X, Y) && !isRoad(X + nx, Y + ny) && !isRoad(X - nx, Y - ny); };
         if (!one(0) || one(-1)) continue;
-        let L = 0; while (L < 12 && one(L)) L++;
+        let L = 0; while (L < 40 && one(L)) L++;
         const side = a => { const X = x + ax * a, Y = y + ay * a; if (!isRoad(X, Y)) return 0; return isRoad(X + nx, Y + ny) ? 1 : isRoad(X - nx, Y - ny) ? -1 : 0; };   // 接著的那一格路，多出來的車道在哪一邊
         const s = side(-1) || side(L); if (!s) continue;
-        const cells = []; for (let a = 0; a < L; a++) cells.push([x + ax * a + nx * s, y + ay * a + ny * s]);
-        if (cells.every(([X, Y]) => soft(X, Y))) for (const [X, Y] of cells) toRoad(X, Y);
+        for (const s2 of [s, -s]) {                            // 第 260 項：那一邊有東西擋著（例如工地緊貼著馬路）→ 改補另一邊
+          const cells = []; for (let a = 0; a < L; a++) cells.push([x + ax * a + nx * s2, y + ay * a + ny * s2]);
+          if (cells.every(([X, Y]) => soft(X, Y) || boxHere(X, Y))) { for (const [X, Y] of cells) pave(X, Y); break; }
+        }
       }
       // ⑤ 第 245 項：兩段一樣寬（2～3 格）的直路接在一起時上下錯開 1 格（例如建築門前的路接到支線）→ 接縫只剩中間連著，看起來像突然變窄
       //   → 把接縫上、下各卡住的那 1 格人行道鋪成馬路（接縫那裡變寬一點，不會再看起來縮窄）；那一格有建築、門口、箱子等就不動
@@ -474,12 +493,14 @@ MG.organicTown = function (G, ) {
         if (L < 2 || L > 3) continue;
         for (const sh of [1, -1]) {
           let ok = true;
-          for (let k = 0; k <= 3 && ok; k++) if (!band(-k, 0, L) || !band(1 + k, sh, L)) ok = false;   // 錯開前後都至少直直的 4 格、寬度一樣
+          for (let k = 0; k <= 1 && ok; k++) if (!band(-k, 0, L) || !band(1 + k, sh, L)) ok = false;   // 錯開前後都至少直直的 2 格、寬度一樣（第 260 項：原本要 4 格，錯開後很快就轉彎的地方會漏掉）
           if (!ok) continue;
           const fix = sh > 0 ? [at(1, 0), at(0, L)] : [at(1, L - 1), at(0, -1)];
-          if (fix.every(([X, Y]) => soft(X, Y))) for (const [X, Y] of fix) toRoad(X, Y);
+          // 第 260 項：接縫上是民房的泥土小路（小路接到馬路的最後一格）→ 也可以鋪，小路只是短一格
+          if (fix.every(([X, Y]) => soft(X, Y) || boxHere(X, Y) || (free(X, Y) && housePath.has(Y * W + X)))) for (const [X, Y] of fix) pave(X, Y);
         }
       }
+      trimSpurs();                                            // 第 260 項：接縫補完後可能露出新的凸角 → 再修一次
       sidewalk();                                            // 鋪成馬路的草地旁邊，補上人行道
     }
     // 鎮暴警察：從超市、辦公室、公園裡隨機挑 2 個地方
